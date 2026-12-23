@@ -37,6 +37,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(express.static('public'));
 
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -54,13 +55,6 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/calls', callRoutes);
-
-// Return JSON errors for upload/API failures instead of HTML stack traces
-app.use('/api', (err, req, res, next) => {
-  if (!err) return next();
-  const status = err.status || err.statusCode || (err.name === 'MulterError' ? 400 : 500);
-  res.status(status).json({ message: err.message || 'Server error' });
-});
 
 // Initialize Socket
 initSocket(server);
@@ -85,25 +79,48 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Static files for frontend
-const frontendPath = path.join(__dirname, '../frontend/dist');
-app.use(
-  express.static(frontendPath, {
-    setHeaders: (res, filePath) => {
-      if (filePath.endsWith(`${path.sep}index.html`) || filePath.endsWith('/index.html')) {
-        res.setHeader('Cache-Control', 'no-cache');
-      } else if (filePath.includes(`${path.sep}assets${path.sep}`) || filePath.includes('/assets/')) {
-        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      }
-    },
-  })
-);
-
-// SPA catch-all route
-app.get('*', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(path.join(frontendPath, 'index.html'));
+// Return JSON errors for upload/API failures and unmatched /api routes
+app.use('/api', (err, req, res, next) => {
+  if (!err) return next();
+  const status = err.status || err.statusCode || (err.name === 'MulterError' ? 400 : 500);
+  res.status(status).json({ message: err.message || 'Server error' });
 });
+app.use('/api', (req, res) => {
+  res.status(404).json({ message: 'API route not found' });
+});
+
+// Static files for frontend (guarded for backend-only deployments or unbuilt environments)
+const frontendPath = path.join(__dirname, '../frontend/dist');
+const frontendIndexPath = path.join(frontendPath, 'index.html');
+
+if (fs.existsSync(frontendIndexPath)) {
+  app.use(
+    express.static(frontendPath, {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith(`${path.sep}index.html`) || filePath.endsWith('/index.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`) || filePath.includes('/assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
+    })
+  );
+
+  // SPA catch-all route
+  app.get('*', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(frontendIndexPath);
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.json({ status: 'ok', service: 'Carenova API', health: '/api/health' });
+  });
+  app.get('*', (req, res) => {
+    res.status(404).json({
+      message: 'Frontend build (frontend/dist/index.html) not found. Run the frontend build or use the deployed frontend URL.',
+    });
+  });
+}
 
 const PORT = process.env.PORT;
 if (!PORT) throw new Error("CRITICAL: PORT is not defined in .env");
