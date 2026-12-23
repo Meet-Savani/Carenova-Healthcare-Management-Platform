@@ -39,6 +39,9 @@ export default function PaymentSimulation() {
 
   const isPaid = Boolean(paymentResult || appointment?.isPaid);
   const activePayment = paymentResult || existingPayment;
+  const canPayAppointment = Boolean(
+    appointment && (appointment.status === "approved" || appointment.status === "completed")
+  );
 
   const payMutation = useMutation({
     mutationFn: async () => {
@@ -138,7 +141,23 @@ export default function PaymentSimulation() {
               )}
             </div>
 
-            {isPaid ? (
+            {!isPaid && appointment && !canPayAppointment ? (
+              <div className="space-y-4 text-center py-2">
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 space-y-1">
+                  <p className="text-sm font-bold">Approval Required Before Payment</p>
+                  <p className="text-xs opacity-90">
+                    Consultation fee payment becomes available after your doctor accepts this appointment.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  onClick={() => navigate("/patient/appointments")}
+                  className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm"
+                >
+                  Back to My Appointments
+                </Button>
+              </div>
+            ) : isPaid ? (
               <div className="space-y-2.5">
                 <Button
                   type="button"

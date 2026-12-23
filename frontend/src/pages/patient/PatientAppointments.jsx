@@ -258,7 +258,7 @@ export default function PatientAppointments() {
                       isPaid: a.isPaid,
                       status: a.status,
                     });
-                    const canPayNow = !a.isPaid && a.status !== 'rejected' && a.status !== 'cancelled';
+                    const canPayNow = !a.isPaid && (a.status === 'approved' || a.status === 'completed');
                     const canReschedule = a.status === 'pending' || a.status === 'approved';
                     const canChat = a.status === 'approved' || a.status === 'completed';
                     const canRate = a.status === 'completed' && !a.rating;

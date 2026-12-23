@@ -592,6 +592,12 @@ export const payForAppointment = async (req, res) => {
       return res.status(400).json({ message: 'Appointment is already paid' });
     }
 
+    if (!['approved', 'completed'].includes(appointment.status)) {
+      return res.status(400).json({
+        message: 'Payment is only available after the doctor approves your appointment.',
+      });
+    }
+
     // Generate unique transaction ID
     const transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 
