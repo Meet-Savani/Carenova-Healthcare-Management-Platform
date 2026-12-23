@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 108" width="3840" height="1152" fill="none" role="img" aria-label="Carenova Hospital">
+  <circle cx="52" cy="54" r="46" fill="#146D69" />
+  <rect x="39" y="24" width="26" height="60" rx="7" fill="#FFFFFF" />
+  <rect x="22" y="41" width="60" height="26" rx="7" fill="#FFFFFF" />
+  <circle cx="52" cy="54" r="6.2" fill="#2ED9C3" />
+  <text x="118" y="61" font-family="Georgia, 'Times New Roman', serif" font-size="48" letter-spacing="-0.5">
+    <tspan fill="#1A3D3F" font-weight="400">Care</tspan><tspan fill="#146D69" font-style="italic" font-weight="400">nova</tspan>
+  </text>
+  <text x="120" y="88" font-family="Inter, 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="14.5" font-weight="600" letter-spacing="2.4" fill="#146D69">
+    HOSPITAL
+  </text>
+</svg>
+

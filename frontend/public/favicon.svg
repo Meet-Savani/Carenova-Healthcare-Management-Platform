@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Carenova Hospital">
+  <defs>
+    <linearGradient id="carenovaFavBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#198781" />
+      <stop offset="100%" stop-color="#0D4F4C" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#carenovaFavBg)" />
+  <rect x="3.25" y="3.25" width="57.5" height="57.5" rx="14.75" stroke="#2ED9C3" stroke-opacity="0.3" stroke-width="1.5" />
+  <rect x="25" y="13" width="14" height="38" rx="4" fill="#FFFFFF" />
+  <rect x="13" y="25" width="38" height="14" rx="4" fill="#FFFFFF" />
+  <path
+    d="M15.5 32H23.2L26.6 23.8L31.2 40.2L35.4 27.6L38.2 32H48.5"
+    stroke="#0E5653"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="31.2" cy="40.2" r="2.1" fill="#2ED9C3" />
+</svg>

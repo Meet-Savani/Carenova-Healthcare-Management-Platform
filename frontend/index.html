@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>Carenova Hospital — Multi-Specialty Care & Patient Portal</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <script type="text/javascript">
+      (function() {
+        try {
+          var redirect = sessionStorage.redirect;
+          delete sessionStorage.redirect;
+          sessionStorage.removeItem("carenova_404_redirect_count");
+          if (redirect && redirect !== location.href) {
+            var resolved = new URL(redirect, location.origin);
+            if (resolved.origin === location.origin) {
+              var nextPath = resolved.pathname + resolved.search + resolved.hash;
+              if (nextPath && resolved.pathname !== "/404.html" && nextPath !== (location.pathname + location.search + location.hash)) {
+                history.replaceState(null, "", nextPath);
+              }
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

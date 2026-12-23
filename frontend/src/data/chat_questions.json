@@ -1,0 +1,128 @@
+[
+  {
+    "id": "book_appointment",
+    "question": "How to book an appointment?",
+    "answer": "Go to Book Appointment in the sidebar (or click Book Appointment on a doctor's card on the home page), select your doctor, date, and an available 30-minute slot, enter your reason for visit, and confirm.",
+    "related": ["find_doctors", "slot_unavailable", "reschedule_appointment", "consult_charges"]
+  },
+  {
+    "id": "consult_charges",
+    "question": "What are consultation fees and payment options?",
+    "answer": "Each doctor's consultation fee (in Rs.) is shown upfront before booking. After your visit or approval, go to Billing or click Pay on your appointment to complete PIN-verified online payment.",
+    "related": ["download_invoice", "access_prescription", "book_appointment"]
+  },
+  {
+    "id": "access_prescription",
+    "question": "How to view vitals and download prescriptions?",
+    "answer": "Your recorded vitals (BP, heart rate, glucose, and temperature) appear on your Dashboard. Once your appointment is completed and paid, view and download your PDF e-prescription under Prescriptions.",
+    "related": ["download_invoice", "review_doctor", "see_history"]
+  },
+  {
+    "id": "contact_doctor",
+    "question": "How to chat or call my doctor?",
+    "answer": "For approved or completed appointments, open Messages in the sidebar (or click Chat on your appointment card) to send text messages or start audio and video consultations.",
+    "related": ["share_documents", "appointment_status", "hospital_hours"]
+  },
+  {
+    "id": "hospital_hours",
+    "question": "What are hospital and OPD working hours?",
+    "answer": "Emergency & Trauma care runs 24/7 including Sundays. Regular OPD runs Mon-Fri 9:00 AM to 8:00 PM with a 4-hour afternoon break (01:00 PM - 05:00 PM for lunch, rest, administrative work, and hospital responsibilities), and Saturdays 9:00 AM to 1:00 PM (no regular appointments from 01:00 PM onwards), unless an admin override is set.",
+    "related": ["emergency_help", "slot_unavailable", "campus_support"]
+  },
+  {
+    "id": "find_doctors",
+    "question": "How to find specialists and departments?",
+    "answer": "Browse Specialties and Specialists on the home page or open the Doctors directory (/doctors) to compare specializations, years of experience, fees (in Rs.), and average star ratings before booking.",
+    "related": ["book_appointment", "consult_charges", "review_doctor"]
+  },
+  {
+    "id": "slot_unavailable",
+    "question": "Why is a doctor or time slot unavailable?",
+    "answer": "Slots are blocked when already booked, during the Mon-Fri afternoon break (01:00 PM - 05:00 PM), from 01:00 PM onwards on Saturdays, outside OPD hours, on Sundays/holidays, or when the doctor is on approved leave.",
+    "related": ["book_appointment", "reschedule_appointment", "hospital_hours"]
+  },
+  {
+    "id": "reschedule_appointment",
+    "question": "How to reschedule an appointment?",
+    "answer": "Open My Appointments, click Reschedule on your upcoming appointment, choose a new available date and time slot, and confirm the updated time.",
+    "related": ["cancel_appointment", "appointment_status", "slot_unavailable"]
+  },
+  {
+    "id": "cancel_appointment",
+    "question": "How to cancel an appointment?",
+    "answer": "Open My Appointments and click Cancel on any pending or approved upcoming appointment before the consultation is completed.",
+    "related": ["reschedule_appointment", "book_appointment"]
+  },
+  {
+    "id": "appointment_status",
+    "question": "How to check appointment status?",
+    "answer": "Go to My Appointments in the sidebar to track live status tags (Pending, Approved, Completed, or Cancelled) in booking order.",
+    "related": ["notifications_alerts", "reschedule_appointment", "contact_doctor"]
+  },
+  {
+    "id": "download_invoice",
+    "question": "How to download payment invoice?",
+    "answer": "Go to Billing in the sidebar (or click Invoice on a paid appointment) to download your PDF payment receipt anytime.",
+    "related": ["consult_charges", "access_prescription"]
+  },
+  {
+    "id": "share_documents",
+    "question": "How to share reports or documents with my doctor?",
+    "answer": "Open Messages for an approved or completed appointment and click the attachment icon beside the message box to send images, videos, or PDF lab reports directly to your doctor.",
+    "related": ["contact_doctor", "see_history", "access_prescription"]
+  },
+  {
+    "id": "review_doctor",
+    "question": "How to rate and review a doctor?",
+    "answer": "Once your appointment is marked Completed, click Rate / Review in My Appointments to submit a 1 to 5 star rating (including half-stars) and feedback. You can also edit or delete your review later.",
+    "related": ["access_prescription", "find_doctors", "book_appointment"]
+  },
+  {
+    "id": "see_history",
+    "question": "Where to check vitals and medical history?",
+    "answer": "Check your latest recorded vitals (BP, heart rate, glucose, and temperature) on your Patient Dashboard, view past visits in My Appointments, and access issued medicines under Prescriptions.",
+    "related": ["access_prescription", "share_documents", "update_profile"]
+  },
+  {
+    "id": "notifications_alerts",
+    "question": "How to view appointment and prescription notifications?",
+    "answer": "Open Notifications in the sidebar or click the bell icon in the top bar to see real-time updates when your appointment is approved, rescheduled, completed, or a prescription is added.",
+    "related": ["appointment_status", "access_prescription"]
+  },
+  {
+    "id": "update_profile",
+    "question": "How to update my profile details?",
+    "answer": "Open Profile from the sidebar, click Edit Profile to update your full name, mobile number, age, or profile photo, and save changes.",
+    "related": ["account_security", "see_history"]
+  },
+  {
+    "id": "account_security",
+    "question": "What are the account password and email rules?",
+    "answer": "Passwords must be at least 8 characters and include 1 lowercase letter, 1 uppercase letter, 1 number, and 1 special character. For security, your registered email is read-only after account creation.",
+    "related": ["update_profile", "campus_support"]
+  },
+  {
+    "id": "emergency_help",
+    "question": "What to do in a medical emergency?",
+    "answer": "Dial 108 for emergency ambulance dispatch or +91 98765 43210 (Direct Trauma Line), or visit our 24/7 Emergency Casualty Entrance at Ring Road, Near Majura Gate, Surat - 395002.",
+    "related": ["hospital_hours", "campus_support"]
+  },
+  {
+    "id": "campus_support",
+    "question": "How to contact hospital helpdesk or find campus location?",
+    "answer": "Call +91 98765 43210, email support@carenova.com, or submit the Contact Carenova Hospital form and view map directions on the home page (Ring Road, Near Majura Gate, Surat, Gujarat - 395002).",
+    "related": ["emergency_help", "hospital_hours", "use_ai_assistant"]
+  },
+  {
+    "id": "health_blogs",
+    "question": "Where can I read health blogs and articles?",
+    "answer": "You can read medical articles and patient guides directly from the Health Library section on the Carenova home page (/blogs).",
+    "related": ["find_doctors", "book_appointment"]
+  },
+  {
+    "id": "use_ai_assistant",
+    "question": "How does Smart Help work?",
+    "answer": "Click any suggested topic or type keywords in the input box below to get instant answers and follow-up suggestions. Click Reset anytime to start a fresh Smart Help session.",
+    "related": ["book_appointment", "contact_doctor", "emergency_help"]
+  }
+]

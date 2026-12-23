@@ -1,0 +1,35 @@
+{
+  "name": "carenova-backend",
+  "version": "1.0.0",
+  "description": "Express and MongoDB backend for Carenova",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "seed:admin": "node scripts/seedAdmin.js",
+    "seed:doctors": "node scripts/seedDoctor.js",
+    "seed:blog": "node scripts/seedBlog.js",
+    "seed:faq": "node scripts/seedFAQ.js",
+    "seed:service": "node scripts/seedService.js",
+    "seed:all": "node scripts/seedAll.js",
+    "migrate:supabase": "node scripts/migrateUploadsToSupabase.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "@supabase/supabase-js": "^2.121.0",
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.8.2",
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.24.11",
+    "multer": "^2.5.0",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7"
+  }
+}

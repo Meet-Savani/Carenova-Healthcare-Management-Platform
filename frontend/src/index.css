@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 25% 97.8%;
+    --foreground: 215 35% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 215 35% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 35% 12%;
+    --primary: 209 80% 38%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 173 72% 36%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 210 25% 94.5%;
+    --muted-foreground: 215 16% 42%;
+    --accent: 207 45% 95%;
+    --accent-foreground: 209 80% 32%;
+    --destructive: 0 78% 54%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 25% 88.5%;
+    --input: 214 25% 90%;
+    --ring: 209 80% 38%;
+    --radius: 0.75rem;
+    
+    --success: 152 69% 36%;
+    --warning: 37.9 92.1% 50.2%;
+    --info: 198.6 88.7% 48.4%;
+  }
+
+  .dark {
+    --background: 218 42% 8%;
+    --foreground: 210 35% 96%;
+    --card: 218 35% 12.5%;
+    --card-foreground: 210 35% 96%;
+    --popover: 218 38% 11.5%;
+    --popover-foreground: 210 35% 96%;
+    --primary: 205 88% 56%;
+    --primary-foreground: 218 42% 8%;
+    --secondary: 171 65% 48%;
+    --secondary-foreground: 218 42% 8%;
+    --muted: 217 28% 17.5%;
+    --muted-foreground: 215 20% 72%;
+    --accent: 217 30% 18%;
+    --accent-foreground: 210 35% 96%;
+    --destructive: 0 65% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 217 26% 22%;
+    --input: 217 28% 23%;
+    --ring: 205 88% 56%;
+  }
+}
+
+html {
+  font-size: clamp(14px, calc(13.2px + 0.22vw), 17.5px);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased text-base;
+    overflow-x: clip;
+    max-width: 100%;
+  }
+  #root {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+/* Custom Gradients */
+.gradient-header {
+  @apply bg-gradient-to-r from-blue-600 to-cyan-500 dark:from-blue-500 dark:to-cyan-400;
+}
+
+.gradient-success {
+  @apply bg-gradient-to-r from-emerald-500 to-green-600 dark:from-emerald-400 dark:to-green-500;
+}
+
+/* Scrollbar styling for dark mode */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  @apply bg-background;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-muted-foreground/20 rounded-full hover:bg-muted-foreground/30;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  @apply bg-slate-700 hover:bg-slate-600;
+}
