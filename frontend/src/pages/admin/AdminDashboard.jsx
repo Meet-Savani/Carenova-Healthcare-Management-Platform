@@ -209,7 +209,7 @@ export default function AdminDashboard() {
             title="Appointment History"
             subtitle={
               historyRange === "month"
-                ? "Monthly scheduled vs completed consultations (12 months)"
+                ? "Monthly scheduled vs completed consultations (past 3 months)"
                 : "Daily scheduled vs completed consultations (recent & upcoming)"
             }
             data={historyData}

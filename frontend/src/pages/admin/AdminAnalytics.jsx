@@ -259,7 +259,7 @@ export default function AdminAnalytics() {
                     Appointment Trends
                   </CardTitle>
                   <p className="text-muted-foreground text-xs font-medium mt-0.5">
-                    Daily booking volume over the last 30 days
+                    Daily booking volume over the last 3 months
                   </p>
                 </div>
               </div>
@@ -267,7 +267,7 @@ export default function AdminAnalytics() {
             <CardContent className="h-[340px] p-5 pt-4">
               {trendData.length === 0 ? (
                 <div className="h-full flex items-center justify-center text-xs font-semibold text-muted-foreground bg-muted/20 rounded-xl border border-dashed border-border">
-                  No appointment activity recorded in the last 30 days.
+                  No appointment activity recorded in the last 3 months.
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">

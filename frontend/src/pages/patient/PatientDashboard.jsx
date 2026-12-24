@@ -168,7 +168,7 @@ export default function PatientDashboard() {
             title="Consultation History"
             subtitle={
               historyRange === "month"
-                ? "Your booked vs completed consultations (6 months)"
+                ? "Your booked vs completed consultations (past 3 months)"
                 : "Your recent & upcoming consultations by day"
             }
             data={historyRange === "month" ? monthlyHistory : dailyHistory}

@@ -217,7 +217,7 @@ export default function DoctorDashboard() {
               trendMode === "consultations"
                 ? "Daily scheduled vs completed sessions (recent & upcoming)"
                 : trendMode === "month"
-                  ? "Monthly scheduled vs completed sessions (6 months)"
+                  ? "Monthly scheduled vs completed sessions (past 3 months)"
                   : "Recent daily collected consultation earnings"
             }
             data={trendMode === "month" ? monthlyHistory : dailyHistory}

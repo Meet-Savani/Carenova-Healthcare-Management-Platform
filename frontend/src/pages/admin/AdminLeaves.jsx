@@ -142,6 +142,7 @@ export default function AdminLeaves() {
   const [doctorFilter, setDoctorFilter] = useState("");
   const [doctorChartSearch, setDoctorChartSearch] = useState("");
   const [doctorChartSort, setDoctorChartSort] = useState("total");
+  const [trendMonthShift, setTrendMonthShift] = useState(0);
   const [hoveredBar, setHoveredBar] = useState(null);
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth : 1280
@@ -236,9 +237,11 @@ export default function AdminLeaves() {
       const entry = map.get(docId);
       entry.total += 1;
       entry[status] = (entry[status] || 0) + 1;
-      entry.totalDays = formatLeaveDays(entry.totalDays + days);
       const daysKey = `${status}Days`;
       entry[daysKey] = formatLeaveDays((entry[daysKey] || 0) + days);
+      if (status === "approved") {
+        entry.totalDays = formatLeaveDays(entry.totalDays + days);
+      }
     }
 
     return Array.from(map.values()).sort(
@@ -286,7 +289,8 @@ export default function AdminLeaves() {
   const monthlyLeaveTrend = useMemo(() => {
     const monthBuckets = new Map();
     const now = new Date();
-    for (let offset = -2; offset <= 3; offset += 1) {
+    // Rolling 3-month window ending current month (shifts by 3 months on < / >)
+    for (let offset = -2 + trendMonthShift; offset <= 0 + trendMonthShift; offset += 1) {
       const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       const label = d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
@@ -298,18 +302,34 @@ export default function AdminLeaves() {
       const d = new Date(`${String(leave.startDate).split("T")[0]}T00:00:00`);
       if (Number.isNaN(d.getTime())) continue;
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      if (!monthBuckets.has(key)) {
-        const label = d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
-        monthBuckets.set(key, { key, label, requests: 0, approved: 0, days: 0 });
-      }
+      if (!monthBuckets.has(key)) continue;
       const bucket = monthBuckets.get(key);
+      const st = leave.status || "approved";
       bucket.requests += 1;
-      if ((leave.status || "approved") === "approved") bucket.approved += 1;
-      bucket.days = formatLeaveDays(bucket.days + calcLeaveDays(leave));
+      if (st === "approved") {
+        bucket.approved += 1;
+        bucket.days = formatLeaveDays(bucket.days + calcLeaveDays(leave));
+      }
     }
 
     return Array.from(monthBuckets.values()).sort((a, b) => a.key.localeCompare(b.key));
-  }, [leaves]);
+  }, [leaves, trendMonthShift]);
+
+  const trendRangeLabel = useMemo(() => {
+    if (!monthlyLeaveTrend.length) return "";
+    if (monthlyLeaveTrend.length === 1) return monthlyLeaveTrend[0].label;
+    return `${monthlyLeaveTrend[0].label} – ${monthlyLeaveTrend[monthlyLeaveTrend.length - 1].label}`;
+  }, [monthlyLeaveTrend]);
+
+  const hasOlderLeaves = useMemo(() => {
+    if (!monthlyLeaveTrend.length) return false;
+    const earliestDisplayedKey = monthlyLeaveTrend[0].key;
+    return leaves.some((leave) => {
+      if (!leave?.startDate) return false;
+      const key = String(leave.startDate).slice(0, 7);
+      return key < earliestDisplayedKey;
+    });
+  }, [leaves, monthlyLeaveTrend]);
 
   const gridColor = isDarkMode ? "rgba(148, 163, 184, 0.14)" : "#e2e8f0";
   const labelColor = isDarkMode ? "#94a3b8" : "#64748b";
@@ -410,28 +430,27 @@ export default function AdminLeaves() {
         </div>
 
         <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-muted/50 border-b border-border">
+          <div className="max-h-[540px] overflow-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur-sm border-b border-border">
                 <tr>
-                  <th className="px-4 py-3.5 font-bold text-muted-foreground uppercase tracking-wider text-xs whitespace-nowrap">Doctor</th>
-                  <th className="px-4 py-3.5 font-bold text-muted-foreground uppercase tracking-wider text-xs whitespace-nowrap">Leave Type</th>
-                  <th className="px-4 py-3.5 font-bold text-muted-foreground uppercase tracking-wider text-xs whitespace-nowrap">Dates &amp; Hours</th>
-                  <th className="px-4 py-3.5 font-bold text-muted-foreground uppercase tracking-wider text-xs whitespace-nowrap">Reason</th>
-                  <th className="px-4 py-3.5 font-bold text-muted-foreground uppercase tracking-wider text-xs whitespace-nowrap">Status</th>
-                  <th className="px-4 py-3.5 font-bold text-muted-foreground uppercase tracking-wider text-xs text-center whitespace-nowrap">Actions</th>
+                  <th className="px-4 py-3 font-bold text-muted-foreground uppercase tracking-wider text-xs whitespace-nowrap">Doctor</th>
+                  <th className="px-4 py-3 font-bold text-muted-foreground uppercase tracking-wider text-xs whitespace-nowrap">Leave Type</th>
+                  <th className="px-4 py-3 font-bold text-muted-foreground uppercase tracking-wider text-xs whitespace-nowrap">Dates &amp; Hours</th>
+                  <th className="px-4 py-3 font-bold text-muted-foreground uppercase tracking-wider text-xs whitespace-nowrap">Status</th>
+                  <th className="px-4 py-3 font-bold text-muted-foreground uppercase tracking-wider text-xs text-center whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="p-10 text-center text-muted-foreground text-xs font-bold uppercase tracking-wider">
+                    <td colSpan={5} className="p-10 text-center text-muted-foreground text-xs font-bold uppercase tracking-wider">
                       Loading Leave Requests...
                     </td>
                   </tr>
                 ) : paginatedLeaves.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-12 text-center text-muted-foreground">
+                    <td colSpan={5} className="p-12 text-center text-muted-foreground">
                       <CalendarOff className="w-10 h-10 mx-auto mb-2 opacity-40" />
                       <p className="text-sm font-semibold text-foreground">No Matching Leave Requests</p>
                     </td>
@@ -489,17 +508,7 @@ export default function AdminLeaves() {
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 max-w-[220px]">
-                          <p className="text-xs text-foreground/85 line-clamp-2 break-words">
-                            {leave.reason?.trim() ? leave.reason : "—"}
-                          </p>
-                          {effectiveStatus === "rejected" && leave.rejectionReason && (
-                            <p className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 line-clamp-1">
-                              Note: {leave.rejectionReason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 whitespace-nowrap">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           <span className={statusMeta.className}>{statusMeta.label}</span>
                         </td>
                         <td className="px-4 py-3.5 text-center whitespace-nowrap">
@@ -823,6 +832,47 @@ export default function AdminLeaves() {
                   </span>
                 </div>
               </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2">
+                <span className="text-[11px] font-semibold text-muted-foreground">
+                  {trendRangeLabel}
+                </span>
+                <div className="inline-flex items-center gap-1.5">
+                  {trendMonthShift !== 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setTrendMonthShift(0)}
+                      className="h-7 px-2.5 rounded-lg text-[11px] font-semibold text-primary hover:bg-primary/10"
+                    >
+                      Last 3 Months
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!hasOlderLeaves}
+                    onClick={() => setTrendMonthShift((s) => s - 3)}
+                    title={hasOlderLeaves ? "View previous 3 months" : "No older leave data"}
+                    className="h-7 px-2 rounded-lg text-xs"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={trendMonthShift >= 0}
+                    onClick={() => setTrendMonthShift((s) => Math.min(0, s + 3))}
+                    title={trendMonthShift >= 0 ? "Cannot view future months" : "View next 3 months"}
+                    className="h-7 px-2 rounded-lg text-xs"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              </div>
             </CardHeader>
 
             <CardContent className="p-4 sm:p-5 pt-4 min-h-[290px]">
@@ -897,8 +947,8 @@ export default function AdminLeaves() {
       </div>
 
       <Dialog open={Boolean(viewTarget)} onOpenChange={(v) => !v && setViewTarget(null)}>
-        <DialogContent className="sm:max-w-lg rounded-2xl">
-          <DialogHeader>
+        <DialogContent className="w-[95vw] sm:max-w-lg max-h-[85vh] overflow-hidden flex flex-col p-0 gap-0 rounded-2xl">
+          <DialogHeader className="shrink-0 pl-5 sm:pl-6 pr-14 py-4 border-b border-border bg-card">
             <DialogTitle>Leave Request Details</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               Submitted by{" "}
@@ -920,7 +970,7 @@ export default function AdminLeaves() {
                   ? "Full Day Leave"
                   : "Half Day (0.5d)";
             return (
-              <div className="space-y-4 py-1">
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
                 <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-muted/30 border border-border/70 text-xs">
                   <div>
                     <p className="text-muted-foreground font-medium">Leave Type</p>

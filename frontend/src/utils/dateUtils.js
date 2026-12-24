@@ -41,7 +41,7 @@ export const formatDate = (value) => {
 };
 
 /**
- * Builds accurate daily (-10d..+2d), current Mon..Sun week, and 6-month series
+ * Builds accurate daily (-10d..+2d), current Mon..Sun week, and rolling 3-month series
  * from appointment and optional payment arrays.
  */
 export const buildDashboardSeries = (appointments = [], payments = []) => {
@@ -113,7 +113,7 @@ export const buildDashboardSeries = (appointments = [], payments = []) => {
   }
 
   const monthlyHistory = [];
-  for (let i = 5; i >= 0; i -= 1) {
+  for (let i = 2; i >= 0; i -= 1) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const mKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     const match = monthMap.get(mKey);

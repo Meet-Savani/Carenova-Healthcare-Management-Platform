@@ -271,7 +271,8 @@ export const getAdminStats = async (req, res) => {
     const now = new Date();
     const thirtyDaysAgo = new Date(now);
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const twelveMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+    // Rolling 3-month window ending today (e.g. 29 Aug -> 29 May, 12 Dec -> 12 Sep)
+    const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const startOfTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
 
@@ -313,7 +314,7 @@ export const getAdminStats = async (req, res) => {
     }));
 
     const dailyTrends = await Appointment.aggregate([
-      { $match: { createdAt: { $gte: thirtyDaysAgo } } },
+      { $match: { createdAt: { $gte: threeMonthsAgo, $lte: now } } },
       {
         $group: {
           _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
@@ -400,7 +401,7 @@ export const getAdminStats = async (req, res) => {
 
     const [monthlyRaw, dateRaw] = await Promise.all([
       Appointment.aggregate([
-        { $match: { date: { $gte: twelveMonthsAgo } } },
+        { $match: { date: { $gte: threeMonthsAgo, $lte: now } } },
         {
           $group: {
             _id: { $dateToString: { format: '%Y-%m', date: '$date' } },
@@ -417,7 +418,7 @@ export const getAdminStats = async (req, res) => {
         { $sort: { _id: 1 } },
       ]),
       Appointment.aggregate([
-        { $match: { date: { $gte: thirtyDaysAgo } } },
+        { $match: { date: { $gte: threeMonthsAgo } } },
         {
           $group: {
             _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
@@ -440,7 +441,7 @@ export const getAdminStats = async (req, res) => {
 
     const monthlyMap = new Map(monthlyRaw.map((m) => [m._id, m]));
     const monthlyHistory = [];
-    for (let i = 11; i >= 0; i -= 1) {
+    for (let i = 3; i >= 0; i -= 1) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       const match = monthlyMap.get(key);

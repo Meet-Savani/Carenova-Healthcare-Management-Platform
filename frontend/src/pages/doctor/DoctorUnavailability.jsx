@@ -13,9 +13,20 @@ import {
   Hourglass,
   Send,
   X,
+  Eye,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import DatePickerInput from "@/components/ui/DatePickerInput";
+import { usePagination } from "@/hooks/usePagination";
 import { formatDate } from "@/utils/dateUtils";
 import { getLeaveStatusMeta } from "@/utils/statusStyles";
 
@@ -38,6 +50,7 @@ export default function DoctorUnavailability() {
   const queryClient = useQueryClient();
   const formRef = useRef(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [viewTarget, setViewTarget] = useState(null);
   const [editingId, setEditingId] = useState(null);
 
   const [mode, setMode] = useState("full-day"); // 'full-day' | 'time-block' | 'multi-day'
@@ -91,6 +104,14 @@ export default function DoctorUnavailability() {
       return response.data || [];
     },
   });
+
+  const {
+    page: leavePage,
+    setPage: setLeavePage,
+    totalItems: leaveTotalItems,
+    totalPages: leaveTotalPages,
+    paginatedItems: paginatedUnavailabilities,
+  } = usePagination(unavailabilities || [], 8);
 
   const { data: hospitalTimingsData } = useQuery({
     queryKey: ["hospital-timings"],
@@ -552,14 +573,14 @@ export default function DoctorUnavailability() {
               </div>
 
               <div className="space-y-3 overflow-y-auto pr-1 custom-scrollbar flex-1 pb-2">
-                {unavailabilities?.map((u) => {
+                {paginatedUnavailabilities.map((u) => {
                   const statusMeta = getLeaveStatusMeta(u.status || "approved");
                   const isEditingThis = editingId === u._id;
                   return (
                     <div
                       key={u._id}
                       className={cn(
-                        "p-4 rounded-xl border transition-all duration-200 flex items-start justify-between gap-2",
+                        "p-3.5 rounded-xl border transition-all duration-200 flex items-start justify-between gap-2",
                         isEditingThis
                           ? "bg-primary/5 border-primary/40"
                           : "bg-muted/30 border-border hover:bg-muted/50 hover:border-primary/25"
@@ -598,21 +619,20 @@ export default function DoctorUnavailability() {
                             </Badge>
                           )}
                         </div>
-
-                        {u.reason && (
-                          <p className="text-xs text-muted-foreground line-clamp-2 pt-0.5">
-                            {u.reason}
-                          </p>
-                        )}
-
-                        {u.status === "rejected" && u.rejectionReason && (
-                          <p className="text-xs text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-2.5 py-1.5 mt-1">
-                            <span className="font-semibold">Authority note:</span> {u.rejectionReason}
-                          </p>
-                        )}
                       </div>
 
                       <div className="flex flex-col gap-1 shrink-0">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="View full leave details"
+                          aria-label="View full leave details"
+                          className="rounded-xl h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 border border-transparent hover:border-primary/20"
+                          onClick={() => setViewTarget(u)}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
@@ -638,7 +658,7 @@ export default function DoctorUnavailability() {
                     </div>
                   );
                 })}
-                {unavailabilities?.length === 0 && (
+                {leaveTotalItems === 0 && (
                   <div className="text-center py-12 grayscale opacity-60">
                     <Calendar className="w-10 h-10 mx-auto mb-3 text-muted-foreground" />
                     <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -647,10 +667,138 @@ export default function DoctorUnavailability() {
                   </div>
                 )}
               </div>
+
+              {leaveTotalPages > 1 && (
+                <div className="flex items-center justify-between gap-2 pt-3 mt-1 border-t border-border/60 text-xs text-muted-foreground shrink-0">
+                  <span className="font-medium">
+                    Page {leavePage} of {leaveTotalPages}
+                  </span>
+                  <div className="inline-flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={leavePage <= 1}
+                      onClick={() => setLeavePage((p) => Math.max(1, p - 1))}
+                      className="h-7 px-2 rounded-lg text-xs"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={leavePage >= leaveTotalPages}
+                      onClick={() => setLeavePage((p) => Math.min(leaveTotalPages, p + 1))}
+                      className="h-7 px-2 rounded-lg text-xs"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      <Dialog open={Boolean(viewTarget)} onOpenChange={(v) => !v && setViewTarget(null)}>
+        <DialogContent className="w-[95vw] sm:max-w-lg max-h-[85vh] overflow-hidden flex flex-col p-0 gap-0 rounded-2xl">
+          <DialogHeader className="shrink-0 pl-5 sm:pl-6 pr-14 py-4 border-b border-border bg-card">
+            <DialogTitle>Leave Request Details</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Full details for your submitted leave request.
+            </DialogDescription>
+          </DialogHeader>
+          {viewTarget && (() => {
+            const viewStatus = viewTarget.status || "approved";
+            const viewStatusMeta = getLeaveStatusMeta(viewStatus);
+            const viewFullDay = viewTarget.startTime === "00:00" && viewTarget.endTime === "23:59";
+            const viewTypeLabel =
+              viewTarget.type === "Multiple Days"
+                ? "Multi-Day Leave"
+                : viewFullDay
+                  ? "Full Day Leave"
+                  : "Half Day (0.5d)";
+
+            return (
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+                <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-muted/30 border border-border/70 text-xs">
+                  <div>
+                    <p className="text-muted-foreground font-medium">Leave Type</p>
+                    <p className="font-bold text-foreground mt-0.5">{viewTypeLabel}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground font-medium">Status</p>
+                    <div className="mt-1">
+                      <span className={viewStatusMeta.className}>{viewStatusMeta.label}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground font-medium">Dates</p>
+                    {viewTarget.type === "Multiple Days" ? (
+                      <div className="mt-0.5 space-y-0.5">
+                        <p className="font-semibold text-foreground text-sm">
+                          {formatDate(viewTarget.startDate)}{" "}
+                          <span className="text-muted-foreground font-medium">to</span>
+                        </p>
+                        <p className="font-semibold text-foreground text-sm">{formatDate(viewTarget.endDate)}</p>
+                      </div>
+                    ) : (
+                      <p className="font-semibold text-foreground text-sm mt-0.5">{formatDate(viewTarget.startDate)}</p>
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground font-medium">Hours</p>
+                    <p className="font-semibold text-foreground mt-0.5">
+                      {viewFullDay ? "Full Day" : `${viewTarget.startTime} – ${viewTarget.endTime}`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Reason for Leave
+                  </p>
+                  <div className="p-3.5 rounded-xl bg-muted/25 border border-border/70 text-sm text-foreground whitespace-pre-wrap break-words leading-relaxed">
+                    {viewTarget.reason?.trim() ? viewTarget.reason : "No reason provided."}
+                  </div>
+                </div>
+
+                {viewStatus === "rejected" && viewTarget.rejectionReason && (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
+                      Authority Note
+                    </p>
+                    <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-700 dark:text-red-300 whitespace-pre-wrap break-words">
+                      {viewTarget.rejectionReason}
+                    </div>
+                  </div>
+                )}
+
+                <DialogFooter className="gap-2 pt-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const target = viewTarget;
+                      setViewTarget(null);
+                      handleStartEdit(target);
+                    }}
+                    className="gap-1.5"
+                  >
+                    <Pencil className="w-3.5 h-3.5" /> Edit
+                  </Button>
+                  <Button type="button" size="sm" onClick={() => setViewTarget(null)}>
+                    Close
+                  </Button>
+                </DialogFooter>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={!!deleteTarget}
