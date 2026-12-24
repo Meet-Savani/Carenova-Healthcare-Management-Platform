@@ -7,6 +7,7 @@ import { createNotification } from './notificationController.js';
 import { formatDate } from '../utils/dateUtils.js';
 import { isStrongPassword, PASSWORD_REQUIREMENTS_MESSAGE } from '../utils/passwordValidation.js';
 import { deleteFromSupabaseByUrl } from '../utils/supabaseStorage.js';
+import { normalizeEmail, findActiveUserByEmail } from '../utils/userEmail.js';
 
 export const getDoctors = async (req, res) => {
   try {
@@ -15,17 +16,19 @@ export const getDoctors = async (req, res) => {
       getDoctorRatingSummaryMap(),
     ]);
 
-    const enriched = doctors.map((doc) => {
-      const ratingInfo = ratingsMap.get(String(doc._id)) || {
-        averageRating: doc.averageRating || 0,
-        ratingCount: doc.ratingCount || 0,
-      };
-      return {
-        ...doc,
-        averageRating: ratingInfo.averageRating,
-        ratingCount: ratingInfo.ratingCount,
-      };
-    });
+    const enriched = doctors
+      .filter((doc) => doc.userId)
+      .map((doc) => {
+        const ratingInfo = ratingsMap.get(String(doc._id)) || {
+          averageRating: doc.averageRating || 0,
+          ratingCount: doc.ratingCount || 0,
+        };
+        return {
+          ...doc,
+          averageRating: ratingInfo.averageRating,
+          ratingCount: ratingInfo.ratingCount,
+        };
+      });
 
     res.json(enriched);
   } catch (error) {
@@ -38,7 +41,7 @@ const resolveUploadedImage = (req) => req.file?.path || '';
 export const addDoctor = async (req, res) => {
   try {
     const { fullName, email, password, specialization, experience, bio, consultationFee } = req.body;
-    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const normalizedEmail = normalizeEmail(email);
     const trimmedName = typeof fullName === 'string' ? fullName.trim() : '';
 
     if (!trimmedName || !normalizedEmail || !password || !specialization) {
@@ -56,7 +59,7 @@ export const addDoctor = async (req, res) => {
       return res.status(400).json({ message: 'Consultation fee must be a positive amount.' });
     }
 
-    const userExists = await User.findOne({ email: normalizedEmail });
+    const userExists = await findActiveUserByEmail(normalizedEmail);
     if (userExists) {
       return res.status(400).json({ message: 'A user with this email already exists.' });
     }

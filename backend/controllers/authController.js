@@ -7,6 +7,7 @@ import { autoCompleteExpiredAppointments } from '../utils/autoCompleteAppointmen
 import { AUTH_COOKIE_NAME } from '../middleware/auth.js';
 import { isStrongPassword, PASSWORD_REQUIREMENTS_MESSAGE } from '../utils/passwordValidation.js';
 import { deleteFromSupabaseByUrl } from '../utils/supabaseStorage.js';
+import { normalizeEmail, findActiveUserByEmail } from '../utils/userEmail.js';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -57,8 +58,8 @@ export const registerUser = async (req, res) => {
       return res.status(400).json({ message: PASSWORD_REQUIREMENTS_MESSAGE });
     }
 
-    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-    const userExists = await User.findOne({ email: normalizedEmail });
+    const normalizedEmail = normalizeEmail(email);
+    const userExists = await findActiveUserByEmail(normalizedEmail);
 
     if (userExists) {
       return res.status(400).json({ message: 'User already exists' });
@@ -236,7 +237,7 @@ export const deleteUser = async (req, res) => {
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    const doctor = user.role === 'doctor' ? await Doctor.findOne({ userId: user._id }) : null;
+    const doctor = await Doctor.findOne({ userId: user._id });
     const imageUrls = [...new Set([user.avatarUrl, doctor?.profileImage].filter(Boolean))];
 
     await User.findByIdAndDelete(user._id);
