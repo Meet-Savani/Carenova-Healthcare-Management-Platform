@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import api from "@/services/api";
 import { Button } from "@/components/ui/button";
 import { FileText, Pill } from "lucide-react";
-import { Link } from "react-router-dom";
 import { getAppointmentStatusMeta } from "@/utils/statusStyles";
 import { motion } from "framer-motion";
 import PrescriptionFormDialog from "@/components/doctor/PrescriptionFormDialog";
@@ -138,17 +137,6 @@ export default function DoctorPrescriptions() {
                           ) : appt.status === "completed" && !appt.isPaid ? (
                             <span className="text-xs font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap">
                               Payment Pending
-                            </span>
-                          ) : appt.status === "approved" ? (
-                            <Link
-                              to="/doctor/appointments"
-                              className="text-xs font-semibold text-primary hover:underline whitespace-nowrap"
-                            >
-                              Complete in Appointments
-                            </Link>
-                          ) : appt.status === "pending" || appt.status === "pending_reschedule" ? (
-                            <span className="text-xs font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap">
-                              Awaiting Approval
                             </span>
                           ) : (
                             <span className="text-xs font-medium text-muted-foreground">—</span>

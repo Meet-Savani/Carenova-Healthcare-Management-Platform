@@ -1,9 +1,9 @@
 import jsPDF from "jspdf";
-import "@fontsource/great-vibes";
+import "@fontsource/dancing-script/600.css";
 import { formatDate } from "@/utils/dateUtils";
 
 if (typeof document !== "undefined" && document.fonts?.load) {
-  document.fonts.load('44px "Great Vibes"').catch(() => {});
+  document.fonts.load('600 42px "Dancing Script"').catch(() => {});
 }
 
 const BRAND_TEAL = [20, 109, 105]; // #146D69
@@ -111,24 +111,43 @@ const createSignatureImage = (name) => {
     ctx.fillText("AUTHORIZED", stampCx, stampCy + 9);
     ctx.restore();
 
-    // 2. Rotated cursive handwritten doctor name signature layered over the stamp
-    let fontSize = 44;
+    // 2. Rotated flowing cursive handwritten doctor signature layered over the stamp
+    let fontSize = 40;
     const setSigFont = (size) => {
-      ctx.font = `400 ${size}px "Great Vibes", "Vladimir Script", "French Script MT", "Kunstler Script", "Brush Script MT", "Apple Chancery", "Snell Roundhand", cursive`;
+      ctx.font = `600 ${size}px "Dancing Script", "Segoe Script", "Lucida Handwriting", "Apple Chancery", cursive`;
     };
     setSigFont(fontSize);
-    while (ctx.measureText(name).width > cssW - 76 && fontSize > 26) {
+    while (ctx.measureText(name).width > cssW - 82 && fontSize > 22) {
       fontSize -= 2;
       setSigFont(fontSize);
     }
 
+    const sigTextWidth = Math.min(ctx.measureText(name).width, cssW - 82);
+
     ctx.save();
-    ctx.translate(stampCx, stampCy);
-    ctx.rotate(-0.14); // Natural slight upward pen tilt (~ -8 deg)
+    ctx.translate(stampCx, stampCy - 2);
+    ctx.rotate(-0.12); // Natural slight upward pen tilt (~ -7 deg)
     ctx.fillStyle = "#0B3936";
     ctx.textBaseline = "middle";
     ctx.textAlign = "center";
-    ctx.fillText(name, 0, 2);
+    ctx.fillText(name, 0, 0);
+
+    // Subtle tapered curved pen-stroke flourish beneath the signature
+    const lineHalf = Math.max(26, sigTextWidth * 0.48);
+    ctx.strokeStyle = "rgba(11, 57, 54, 0.72)";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-lineHalf, 17);
+    ctx.quadraticCurveTo(-lineHalf * 0.1, 22.5, lineHalf * 0.92, 13.5);
+    ctx.stroke();
+
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = "rgba(20, 109, 105, 0.55)";
+    ctx.beginPath();
+    ctx.moveTo(-lineHalf * 0.6, 21.5);
+    ctx.quadraticCurveTo(lineHalf * 0.1, 23.5, lineHalf * 0.55, 19.5);
+    ctx.stroke();
     ctx.restore();
 
     // Trim transparent margins for crisp right-aligned placement
@@ -161,6 +180,73 @@ const createSignatureImage = (name) => {
     out.getContext("2d").drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
 
     return { dataUrl: out.toDataURL("image/png"), width: sw, height: sh };
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Renders a stylish vector medical Rx emblem (gradient badge + classic crossed serif R/x).
+ */
+const createStylishRxIcon = () => {
+  if (typeof document === "undefined") return null;
+  try {
+    const size = 160;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    // Rounded badge with rich teal-to-emerald gradient
+    const r = 34;
+    ctx.beginPath();
+    ctx.moveTo(r, 4);
+    ctx.lineTo(size - r, 4);
+    ctx.quadraticCurveTo(size - 4, 4, size - 4, r);
+    ctx.lineTo(size - 4, size - r);
+    ctx.quadraticCurveTo(size - 4, size - 4, size - r, size - 4);
+    ctx.lineTo(r, size - 4);
+    ctx.quadraticCurveTo(4, size - 4, 4, size - r);
+    ctx.lineTo(4, r);
+    ctx.quadraticCurveTo(4, 4, r, 4);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, "#146D69");
+    grad.addColorStop(1, "#0D9488");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Subtle mint inner border
+    ctx.strokeStyle = "rgba(153, 246, 228, 0.55)";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Elegant serif italic "R"
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = 'italic 700 94px Georgia, "Times New Roman", serif';
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("R", 26, 106);
+
+    // Classic Rx crossed tail stroke (creates unmistakable ℞ symbol)
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(82, 126);
+    ctx.lineTo(128, 86);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#99F6E4";
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    ctx.moveTo(92, 92);
+    ctx.lineTo(126, 130);
+    ctx.stroke();
+
+    return canvas.toDataURL("image/png");
   } catch {
     return null;
   }
@@ -384,6 +470,81 @@ export const generatePrescriptionPDF = (presc, targetWindow = null) => {
     const rightH = 14 + doctorNameLines.length * 4.8 + doctorSpecLines.length * 4 + 4;
     const infoCardHeight = Math.max(30, leftH, rightH);
 
+    const rightEdge = pageWidth - 15;
+    const footerSafeBottom = pageHeight - 23;
+    const sigBlockHeight = 31;
+
+    // Pre-estimate whether content fits comfortably or tightly on 1 page
+    const estimateSectionHeight = (text, padExtra = 12.5, lineStep = 4.4) => {
+      if (!text || !String(text).trim()) return 0;
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(9);
+      const lines = pdf.splitTextToSize(String(text).trim(), pageWidth - 42);
+      return Math.max(17, lines.length * lineStep + padExtra);
+    };
+
+    const estimateMedRowHeight = (med, compactMode = false) => {
+      const medName = med.isAdded ? `${med.name} (Added)` : med.name;
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8.5);
+      const nameLines = pdf.splitTextToSize(medName || "-", 44);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8);
+      const qtyLines = pdf.splitTextToSize(med.quantity || "1", 25);
+      const dosageParts = [];
+      if (med.dosage?.morning) dosageParts.push("Morning");
+      if (med.dosage?.noon) dosageParts.push("Noon");
+      if (med.dosage?.evening) dosageParts.push("Evening");
+      const dosageLines = pdf.splitTextToSize(dosageParts.join(" · ") || "As directed", 37);
+      const durationLines = pdf.splitTextToSize(med.duration || "As directed", 24);
+      const timingLines = pdf.splitTextToSize(med.mealTiming || "-", 26);
+      pdf.setFontSize(7.5);
+      const descLines = med.description
+        ? pdf.splitTextToSize(`Note: ${med.description}`, pageWidth - 44)
+        : [];
+      const maxColLines = Math.max(
+        nameLines.length,
+        qtyLines.length,
+        dosageLines.length,
+        durationLines.length,
+        timingLines.length
+      );
+      const lineStep = compactMode ? 3.8 : 4.2;
+      const basePad = compactMode ? 3.0 : 4.5;
+      const minH = compactMode ? 8.2 : 10.5;
+      const mainH = Math.max(minH, maxColLines * lineStep + basePad);
+      const noteH = descLines.length > 0 ? descLines.length * (compactMode ? 3.3 : 3.8) + (compactMode ? 1.8 : 2.5) : 0;
+      return { rowHeight: mainH + noteH, mainBlockHeight: mainH, nameLines, qtyLines, dosageLines, durationLines, timingLines, descLines };
+    };
+
+    const availableSinglePageH = footerSafeBottom - y;
+    const medList = Array.isArray(presc.medicines) ? presc.medicines : [];
+    const normalContentH =
+      infoCardHeight + 7 +
+      (presc.diagnosis ? estimateSectionHeight(presc.diagnosis) + 5 : 0) +
+      9 + 10.5 +
+      medList.reduce((sum, m) => sum + estimateMedRowHeight(m, false).rowHeight, 0) +
+      7 +
+      (presc.generalNotes ? estimateSectionHeight(presc.generalNotes) + 5 : 0) +
+      (presc.followUpInstructions ? estimateSectionHeight(presc.followUpInstructions) + 5 : 0) +
+      sigBlockHeight;
+
+    const compactContentH =
+      infoCardHeight + 5 +
+      (presc.diagnosis ? estimateSectionHeight(presc.diagnosis, 9.5, 4.0) + 3.5 : 0) +
+      8 + 9.5 +
+      medList.reduce((sum, m) => sum + estimateMedRowHeight(m, true).rowHeight, 0) +
+      4.5 +
+      (presc.generalNotes ? estimateSectionHeight(presc.generalNotes, 9.5, 4.0) + 3.5 : 0) +
+      (presc.followUpInstructions ? estimateSectionHeight(presc.followUpInstructions, 9.5, 4.0) + 3.5 : 0) +
+      sigBlockHeight;
+
+    const useCompactFit = normalContentH > availableSinglePageH && compactContentH <= availableSinglePageH;
+    const boxGap = useCompactFit ? 3.5 : 5;
+    const sectionGap = useCompactFit ? 5 : 7;
+    const boxPadExtra = useCompactFit ? 9.5 : 12.5;
+    const boxLineStep = useCompactFit ? 4.0 : 4.4;
+
     // Left Card (Patient)
     pdf.setFillColor(...SURFACE_SOFT);
     pdf.setDrawColor(...BORDER_LIGHT);
@@ -416,14 +577,14 @@ export const generatePrescriptionPDF = (presc, targetWindow = null) => {
     pdf.setFont("helvetica", "normal");
     pdf.text(patientEmailLines, 21, y + 14.5 + patientNameLines.length * 4.8 + 1);
     pdf.text(doctorSpecLines, rightCardX + 6, y + 14.5 + doctorNameLines.length * 4.8 + 1);
-    y += infoCardHeight + 7;
+    y += infoCardHeight + sectionGap;
 
     const renderSectionBox = (title, text, fillColor, borderColor, titleColor) => {
       if (!text || !String(text).trim()) return;
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(9);
       const lines = pdf.splitTextToSize(String(text).trim(), pageWidth - 42);
-      const boxHeight = Math.max(17, lines.length * 4.4 + 12.5);
+      const boxHeight = Math.max(useCompactFit ? 14 : 17, lines.length * boxLineStep + boxPadExtra);
       if (y + boxHeight > pageHeight - 30) {
         pdf.addPage();
         y = 18;
@@ -436,13 +597,13 @@ export const generatePrescriptionPDF = (presc, targetWindow = null) => {
       pdf.setTextColor(...titleColor);
       pdf.setFontSize(8);
       pdf.setFont("helvetica", "bold");
-      pdf.text(title, 20, y + 6.8);
+      pdf.text(title, 20, y + (useCompactFit ? 5.6 : 6.8));
 
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(9);
       pdf.setTextColor(...SLATE_700);
-      pdf.text(lines, 20, y + 12.8);
-      y += boxHeight + 5;
+      pdf.text(lines, 20, y + (useCompactFit ? 10.6 : 12.8));
+      y += boxHeight + boxGap;
     };
 
     if (presc.diagnosis) {
@@ -454,14 +615,20 @@ export const generatePrescriptionPDF = (presc, targetWindow = null) => {
       pdf.addPage();
       y = 18;
     }
-    pdf.setFillColor(...BRAND_TEAL);
-    pdf.roundedRect(15, y, 8.5, 6.5, 1.5, 1.5, "F");
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8.5);
-    pdf.text("Rx", 19.25, y + 4.6, { align: "center" });
+    const rxIcon = createStylishRxIcon();
+    if (rxIcon) {
+      pdf.addImage(rxIcon, "PNG", 15, y - 0.8, 8.2, 8.2);
+    } else {
+      pdf.setFillColor(...BRAND_TEAL);
+      pdf.roundedRect(15, y, 8.5, 6.5, 1.5, 1.5, "F");
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFont("times", "bolditalic");
+      pdf.setFontSize(9.5);
+      pdf.text("Rx", 19.25, y + 4.7, { align: "center" });
+    }
 
     pdf.setTextColor(...SLATE_900);
+    pdf.setFont("helvetica", "bold");
     pdf.setFontSize(10.5);
     pdf.text("PRESCRIBED MEDICATIONS", 26, y + 4.8);
 
@@ -470,60 +637,39 @@ export const generatePrescriptionPDF = (presc, targetWindow = null) => {
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(8);
     pdf.text(`${medCount} ${medCount === 1 ? "Item" : "Items"}`, pageWidth - 15, y + 4.8, { align: "right" });
-    y += 9;
+    y += useCompactFit ? 8 : 9;
 
     const drawTableHeader = () => {
+      const headerH = useCompactFit ? 9 : 10;
       pdf.setFillColor(...BRAND_TEAL);
-      pdf.roundedRect(15, y, pageWidth - 30, 10, 2, 2, "F");
+      pdf.roundedRect(15, y, pageWidth - 30, headerH, 2, 2, "F");
       pdf.setTextColor(255, 255, 255);
       pdf.setFontSize(8);
       pdf.setFont("helvetica", "bold");
-      pdf.text("#", 18, y + 6.6);
-      pdf.text("Medication", 25, y + 6.6);
-      pdf.text("Qty / Dose", 72, y + 6.6);
-      pdf.text("Schedule (M-N-E)", 100, y + 6.6);
-      pdf.text("Duration", 140, y + 6.6);
-      pdf.text("Timing", 166, y + 6.6);
-      y += 10.5;
+      const textY = y + (useCompactFit ? 6 : 6.6);
+      pdf.text("#", 18, textY);
+      pdf.text("Medication", 25, textY);
+      pdf.text("Qty / Dose", 72, textY);
+      pdf.text("Schedule (M-N-E)", 100, textY);
+      pdf.text("Duration", 140, textY);
+      pdf.text("Timing", 166, textY);
+      y += headerH + 0.5;
     };
 
     drawTableHeader();
 
     // Medicine Rows
-    presc.medicines?.forEach((med, idx) => {
-      const medName = med.isAdded ? `${med.name} (Added)` : med.name;
-
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(8.5);
-      const nameLines = pdf.splitTextToSize(medName || "-", 44);
-
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8);
-      const qtyLines = pdf.splitTextToSize(med.quantity || "1", 25);
-
-      const dosageParts = [];
-      if (med.dosage?.morning) dosageParts.push("Morning");
-      if (med.dosage?.noon) dosageParts.push("Noon");
-      if (med.dosage?.evening) dosageParts.push("Evening");
-      const dosageLines = pdf.splitTextToSize(dosageParts.join(" · ") || "As directed", 37);
-      const durationLines = pdf.splitTextToSize(med.duration || "As directed", 24);
-      const timingLines = pdf.splitTextToSize(med.mealTiming || "-", 26);
-
-      pdf.setFontSize(7.5);
-      const descLines = med.description
-        ? pdf.splitTextToSize(`Note: ${med.description}`, pageWidth - 44)
-        : [];
-
-      const maxColLines = Math.max(
-        nameLines.length,
-        qtyLines.length,
-        dosageLines.length,
-        durationLines.length,
-        timingLines.length
-      );
-      const mainBlockHeight = Math.max(10.5, maxColLines * 4.2 + 4.5);
-      const noteBlockHeight = descLines.length > 0 ? descLines.length * 3.8 + 2.5 : 0;
-      const rowHeight = mainBlockHeight + noteBlockHeight;
+    medList.forEach((med, idx) => {
+      const {
+        rowHeight,
+        mainBlockHeight,
+        nameLines,
+        qtyLines,
+        dosageLines,
+        durationLines,
+        timingLines,
+        descLines,
+      } = estimateMedRowHeight(med, useCompactFit);
 
       if (y + rowHeight > pageHeight - 30) {
         pdf.addPage();
@@ -538,33 +684,34 @@ export const generatePrescriptionPDF = (presc, targetWindow = null) => {
       pdf.rect(15, y, pageWidth - 30, rowHeight, "F");
       pdf.line(15, y + rowHeight, pageWidth - 15, y + rowHeight);
 
+      const cellTextY = y + (useCompactFit ? 5.2 : 6.2);
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(8);
       pdf.setTextColor(...BRAND_TEAL);
-      pdf.text(`${idx + 1}.`, 18, y + 6.2);
+      pdf.text(`${idx + 1}.`, 18, cellTextY);
 
       pdf.setFontSize(8.5);
       pdf.setTextColor(...SLATE_900);
-      pdf.text(nameLines, 25, y + 6.2);
+      pdf.text(nameLines, 25, cellTextY);
 
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8);
       pdf.setTextColor(...SLATE_700);
-      pdf.text(qtyLines, 72, y + 6.2);
-      pdf.text(dosageLines, 100, y + 6.2);
-      pdf.text(durationLines, 140, y + 6.2);
-      pdf.text(timingLines, 166, y + 6.2);
+      pdf.text(qtyLines, 72, cellTextY);
+      pdf.text(dosageLines, 100, cellTextY);
+      pdf.text(durationLines, 140, cellTextY);
+      pdf.text(timingLines, 166, cellTextY);
 
       if (descLines.length > 0) {
         pdf.setFontSize(7.5);
         pdf.setTextColor(...SLATE_500);
-        pdf.text(descLines, 25, y + mainBlockHeight + 1);
+        pdf.text(descLines, 25, y + mainBlockHeight + 0.8);
       }
 
       y += rowHeight;
     });
 
-    y += 7;
+    y += sectionGap;
 
     renderSectionBox(
       "CLINICAL ADVICE & NOTES",
@@ -581,12 +728,13 @@ export const generatePrescriptionPDF = (presc, targetWindow = null) => {
       [37, 99, 235]
     );
 
-    // Digital Signature Block
+    // Digital Signature Block (anchored cleanly above footer on single-page Rx)
     if (y + 34 > pageHeight - 25) {
       pdf.addPage();
       y = 22;
+    } else if (pdf.internal.getNumberOfPages() === 1) {
+      y = Math.max(y, pageHeight - 54);
     }
-    const rightEdge = pageWidth - 15;
     const doctorSignatureName =
       rawDocName.replace(/^\s*dr\.?\s+/i, "").trim() || rawDocName;
     const sigImg = createSignatureImage(doctorSignatureName);

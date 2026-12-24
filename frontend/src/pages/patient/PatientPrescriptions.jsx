@@ -5,11 +5,17 @@ import api from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   Pill, Download, FileText, Activity, Clock,
-  Search, Info, UtensilsCrossed, Loader2, Lock
+  Search, Info, UtensilsCrossed, Loader2, Lock, Eye, CalendarDays
 } from "lucide-react";
 import HeartbeatLoader from "@/components/ui/HeartbeatLoader";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import { generatePrescriptionPDF } from "@/utils/pdfGenerators";
 import DataPagination from "@/components/ui/DataPagination";
@@ -21,6 +27,7 @@ export default function PatientPrescriptions() {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [exportingId, setExportingId] = useState(null);
+  const [selectedPresc, setSelectedPresc] = useState(null);
   const pdfRefs = useRef({});
 
   const { data: prescriptions, isLoading } = useQuery({
@@ -97,7 +104,7 @@ export default function PatientPrescriptions() {
                   initial={{ opacity: 0, scale: 0.97 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: i * 0.05 }}
-                  className="bg-card rounded-2xl border border-border shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden relative"
+                  className="bg-card rounded-2xl border border-border shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden relative flex flex-col"
                 >
                   {isLocked && (
                     <div className="absolute inset-0 z-10 backdrop-blur-md bg-white/40 dark:bg-slate-900/40 flex flex-col items-center justify-center p-6 text-center">
@@ -116,14 +123,17 @@ export default function PatientPrescriptions() {
                     </div>
                   )}
                 {/* Card Header */}
-                <div className="bg-gradient-to-r from-primary/10 to-secondary/10 px-5 py-3.5 flex items-center justify-between border-b border-border">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-primary/20 flex items-center justify-center">
+                <div className="bg-gradient-to-r from-primary/10 to-secondary/10 px-5 py-3.5 flex items-center justify-between gap-3 border-b border-border shrink-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-2xl bg-primary/20 flex items-center justify-center shrink-0">
                       <Pill className="w-5 h-5 text-primary" />
                     </div>
-                    <div>
-                      <p className="font-black text-foreground text-sm">Prescription #{presc._id.slice(-6).toUpperCase()}</p>
-                      <p className="text-xs text-muted-foreground">{formatDate(presc.createdAt)}</p>
+                    <div className="min-w-0">
+                      <p className="font-black text-foreground text-sm truncate">Prescription #{presc._id.slice(-6).toUpperCase()}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatDate(presc.createdAt)}
+                        {presc.medicines?.length ? ` • ${presc.medicines.length} Med${presc.medicines.length > 1 ? "s" : ""}` : ""}
+                      </p>
                     </div>
                   </div>
                   <Button
@@ -131,7 +141,7 @@ export default function PatientPrescriptions() {
                     variant="outline"
                     onClick={() => exportPDF(presc)}
                     disabled={exportingId === presc._id}
-                    className="rounded-xl h-9 px-4 text-xs font-bold gap-2 border-primary/20 text-primary hover:bg-primary/10"
+                    className="rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5 border-primary/20 text-primary hover:bg-primary/10 shrink-0 whitespace-nowrap"
                   >
                     {exportingId === presc._id ? (
                       <HeartbeatLoader size="sm" />
@@ -142,8 +152,8 @@ export default function PatientPrescriptions() {
                   </Button>
                 </div>
 
-                {/* Medicines */}
-                <div className="p-5 space-y-3">
+                {/* Scrollable Body (keeps long prescriptions compact) */}
+                <div className="p-4 sm:p-5 space-y-3 flex-1 max-h-[320px] overflow-y-auto">
                   {presc.patientId?.healthMetrics &&
                     (presc.patientId.healthMetrics.heartRate > 0 ||
                       presc.patientId.healthMetrics.glucose > 0 ||
@@ -209,11 +219,23 @@ export default function PatientPrescriptions() {
                           <span className="text-[10px] font-black text-emerald-600 whitespace-nowrap">{med.mealTiming}</span>
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        {med.dosage?.morning && <span className="inline-flex items-center gap-1 bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-lg text-[10px] font-black whitespace-nowrap"><Clock className="w-3 h-3 shrink-0" />Morning</span>}
-                        {med.dosage?.noon && <span className="inline-flex items-center gap-1 bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2.5 py-1 rounded-lg text-[10px] font-black whitespace-nowrap"><Clock className="w-3 h-3 shrink-0" />Noon</span>}
-                        {med.dosage?.evening && <span className="inline-flex items-center gap-1 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-2.5 py-1 rounded-lg text-[10px] font-black whitespace-nowrap"><Clock className="w-3 h-3 shrink-0" />Evening</span>}
-                        {med.duration && <span className="inline-flex items-center bg-primary/10 text-primary px-2.5 py-1 rounded-lg text-[10px] font-black whitespace-nowrap">{med.duration}</span>}
+                      <div className="space-y-2 pt-0.5">
+                        {(med.dosage?.morning || med.dosage?.noon || med.dosage?.evening) && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mr-0.5">Timing:</span>
+                            {med.dosage?.morning && <span className="inline-flex items-center gap-1 bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 border border-blue-500/25 px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap"><Clock className="w-3 h-3 shrink-0" />Morning</span>}
+                            {med.dosage?.noon && <span className="inline-flex items-center gap-1 bg-orange-500/15 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300 border border-orange-500/25 px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap"><Clock className="w-3 h-3 shrink-0" />Noon</span>}
+                            {med.dosage?.evening && <span className="inline-flex items-center gap-1 bg-indigo-500/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 border border-indigo-500/25 px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap"><Clock className="w-3 h-3 shrink-0" />Evening</span>}
+                          </div>
+                        )}
+                        {med.duration && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mr-0.5">Duration:</span>
+                            <span className="inline-flex items-center gap-1.5 bg-background text-foreground border border-dashed border-primary/40 px-2.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap">
+                              <CalendarDays className="w-3 h-3 text-primary shrink-0" />{med.duration}
+                            </span>
+                          </div>
+                        )}
                       </div>
                       {med.description && (
                         <p className="text-xs text-muted-foreground pl-2 border-l-2 border-muted-foreground/30">
@@ -222,34 +244,43 @@ export default function PatientPrescriptions() {
                       )}
                     </div>
                   ))}
-                </div>
-
-                {/* Notes & Doctor */}
-                <div className="px-5 pb-5 space-y-3">
+                {/* Notes inside scrollable body */}
                   {presc.generalNotes && (
-                    <div className="p-4 bg-amber-500/10 rounded-2xl border border-amber-500/20">
+                    <div className="p-3.5 bg-amber-500/10 rounded-2xl border border-amber-500/20">
                       <p className="text-xs font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-1 flex items-center gap-2">
                         <Info className="w-3.5 h-3.5" /> Doctor's Notes
                       </p>
-                      <p className="text-sm text-foreground font-medium italic">"{presc.generalNotes}"</p>
+                      <p className="text-sm text-foreground font-medium italic break-words">"{presc.generalNotes}"</p>
                     </div>
                   )}
                   {presc.followUpInstructions && (
                     <div className="p-3 bg-blue-500/10 rounded-xl border border-blue-500/20">
                       <p className="text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-widest mb-0.5">Follow-up</p>
-                      <p className="text-xs font-medium text-foreground">{presc.followUpInstructions}</p>
+                      <p className="text-xs font-medium text-foreground break-words">{presc.followUpInstructions}</p>
                     </div>
                   )}
-                  <div className="flex items-center gap-3 pt-1">
-                    <div className="w-8 h-8 rounded-xl bg-foreground/10 flex items-center justify-center text-foreground text-xs font-black">
+                </div>
+
+                {/* Pinned Card Footer */}
+                <div className="px-5 py-3 border-t border-border/60 bg-muted/20 flex items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-foreground/10 flex items-center justify-center text-foreground text-xs font-black shrink-0">
                       {presc.doctorId?.userId?.fullName?.charAt(0)}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Prescribed by</p>
-                      <p className="text-sm font-black text-foreground">Dr. {presc.doctorId?.userId?.fullName}</p>
+                      <p className="text-sm font-black text-foreground truncate">Dr. {presc.doctorId?.userId?.fullName}</p>
                     </div>
                   </div>
-                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setSelectedPresc(presc)}
+                    className="h-8 px-3 rounded-xl text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary shrink-0 gap-1.5"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> View Full
+                  </Button>
+                </div>
                 </motion.div>
               );
             })
@@ -270,6 +301,102 @@ export default function PatientPrescriptions() {
           />
         )}
       </div>
+
+      {/* Full Prescription Modal (sticky header + close button, scrollable body) */}
+      <Dialog open={Boolean(selectedPresc)} onOpenChange={(open) => { if (!open) setSelectedPresc(null); }}>
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[85vh] overflow-hidden flex flex-col p-0 gap-0 rounded-2xl">
+          {selectedPresc && (
+            <>
+              <DialogHeader className="shrink-0 flex flex-row items-center justify-between gap-3 pl-5 sm:pl-6 pr-16 py-4 border-b border-border bg-card space-y-0">
+                <div className="min-w-0 text-left">
+                  <DialogTitle className="text-base sm:text-lg font-black truncate">
+                    Prescription #{selectedPresc._id.slice(-6).toUpperCase()}
+                  </DialogTitle>
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                    {formatDate(selectedPresc.createdAt)} • Dr. {selectedPresc.doctorId?.userId?.fullName}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => exportPDF(selectedPresc)}
+                  disabled={exportingId === selectedPresc._id}
+                  className="rounded-xl h-8 px-3 text-xs font-bold gap-1.5 border-primary/20 text-primary hover:bg-primary/10 shrink-0 whitespace-nowrap"
+                >
+                  <Download className="w-3 h-3 shrink-0" /> Export PDF
+                </Button>
+              </DialogHeader>
+
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-3">
+                {selectedPresc.diagnosis && (
+                  <div className="p-3 bg-primary/5 rounded-xl border border-primary/15">
+                    <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-0.5">Diagnosis</p>
+                    <p className="text-sm font-bold text-foreground break-words">{selectedPresc.diagnosis}</p>
+                  </div>
+                )}
+                {selectedPresc.medicines?.map((med, idx) => (
+                  <div key={idx} className="p-4 bg-muted/30 rounded-2xl border border-border/50 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
+                          <Activity className="w-4 h-4 text-emerald-500" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-black text-foreground text-sm break-words">{med.name}</p>
+                          {med.quantity && (
+                            <p className="text-[11px] font-semibold text-muted-foreground">Qty: {med.quantity}</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="inline-flex items-center gap-1.5 bg-emerald-500/10 px-3 py-1 rounded-full whitespace-nowrap shrink-0">
+                        <UtensilsCrossed className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <span className="text-[10px] font-black text-emerald-600 whitespace-nowrap">{med.mealTiming}</span>
+                      </div>
+                    </div>
+                    <div className="space-y-2 pt-0.5">
+                      {(med.dosage?.morning || med.dosage?.noon || med.dosage?.evening) && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mr-0.5">Timing:</span>
+                          {med.dosage?.morning && <span className="inline-flex items-center gap-1 bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 border border-blue-500/25 px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap"><Clock className="w-3 h-3 shrink-0" />Morning</span>}
+                          {med.dosage?.noon && <span className="inline-flex items-center gap-1 bg-orange-500/15 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300 border border-orange-500/25 px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap"><Clock className="w-3 h-3 shrink-0" />Noon</span>}
+                          {med.dosage?.evening && <span className="inline-flex items-center gap-1 bg-indigo-500/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 border border-indigo-500/25 px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap"><Clock className="w-3 h-3 shrink-0" />Evening</span>}
+                        </div>
+                      )}
+                      {med.duration && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mr-0.5">Duration:</span>
+                          <span className="inline-flex items-center gap-1.5 bg-background text-foreground border border-dashed border-primary/40 px-2.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap">
+                            <CalendarDays className="w-3 h-3 text-primary shrink-0" />{med.duration}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    {med.description && (
+                      <p className="text-xs text-muted-foreground pl-2 border-l-2 border-muted-foreground/30 break-words">
+                        <span className="font-bold text-foreground/80">Note:</span> {med.description}
+                      </p>
+                    )}
+                  </div>
+                ))}
+                {selectedPresc.generalNotes && (
+                  <div className="p-3.5 bg-amber-500/10 rounded-2xl border border-amber-500/20">
+                    <p className="text-xs font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-1 flex items-center gap-2">
+                      <Info className="w-3.5 h-3.5" /> Doctor's Notes
+                    </p>
+                    <p className="text-sm text-foreground font-medium italic break-words">"{selectedPresc.generalNotes}"</p>
+                  </div>
+                )}
+                {selectedPresc.followUpInstructions && (
+                  <div className="p-3 bg-blue-500/10 rounded-xl border border-blue-500/20">
+                    <p className="text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-widest mb-0.5">Follow-up</p>
+                    <p className="text-xs font-medium text-foreground break-words">{selectedPresc.followUpInstructions}</p>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 }
