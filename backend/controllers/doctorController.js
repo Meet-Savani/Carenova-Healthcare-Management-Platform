@@ -86,6 +86,9 @@ export const addDoctor = async (req, res) => {
     emitDataUpdate('doctors', { doctorId: doctor._id });
     res.status(201).json(doctor);
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(400).json({ message: 'A user with this email already exists.' });
+    }
     res.status(500).json({ message: error.message });
   }
 };
@@ -161,15 +164,27 @@ export const deleteDoctor = async (req, res) => {
     const doctorId = req.params.id;
     const doctor = await Doctor.findById(doctorId);
     if (!doctor) return res.status(404).json({ message: 'Doctor not found' });
-    
-    // Also delete user account if we want, but for now we just delete doctor profile
+
+    const userId = doctor.userId;
+    const user = userId ? await User.findById(userId) : null;
+
+    const imageUrls = [...new Set([doctor.profileImage, user?.avatarUrl].filter(Boolean))];
+
     await Doctor.findByIdAndDelete(doctorId);
-    if (doctor.profileImage) {
-      void deleteFromSupabaseByUrl(doctor.profileImage);
+    if (userId) {
+      await User.findByIdAndDelete(userId);
     }
-    
-    emitDataUpdate('doctors', { doctorId });
-    res.json({ message: 'Doctor deleted' });
+
+    if (imageUrls.length > 0) {
+      await Promise.all(imageUrls.map((url) => deleteFromSupabaseByUrl(url)));
+    }
+
+    emitDataUpdate('doctors', { doctorId, userId });
+    if (userId) {
+      emitDataUpdate('users', { userId, role: user?.role || 'doctor' });
+    }
+
+    res.json({ message: 'Doctor deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

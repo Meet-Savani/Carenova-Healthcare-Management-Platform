@@ -213,7 +213,10 @@ export const deleteFromSupabaseByUrl = async (fileUrl) => {
     if (!objectPath) return;
 
     const supabase = getSupabaseClient();
-    await supabase.storage.from(bucket).remove([objectPath]);
+    const { error } = await supabase.storage.from(bucket).remove([objectPath]);
+    if (error) {
+      console.warn('Supabase cleanup warning:', error.message || error);
+    }
   } catch (err) {
     console.warn('Supabase cleanup warning:', err?.message || err);
   }

@@ -94,6 +94,9 @@ export const registerUser = async (req, res) => {
       token,
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(400).json({ message: 'User already exists' });
+    }
     res.status(500).json({ message: error.message });
   }
 };
@@ -232,8 +235,24 @@ export const deleteUser = async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
-    await User.findByIdAndDelete(req.params.id);
-    emitDataUpdate('users', { userId: req.params.id, role: user.role });
+
+    const doctor = user.role === 'doctor' ? await Doctor.findOne({ userId: user._id }) : null;
+    const imageUrls = [...new Set([user.avatarUrl, doctor?.profileImage].filter(Boolean))];
+
+    await User.findByIdAndDelete(user._id);
+    if (doctor) {
+      await Doctor.findByIdAndDelete(doctor._id);
+    }
+
+    if (imageUrls.length > 0) {
+      await Promise.all(imageUrls.map((url) => deleteFromSupabaseByUrl(url)));
+    }
+
+    emitDataUpdate('users', { userId: String(user._id), role: user.role });
+    if (doctor) {
+      emitDataUpdate('doctors', { doctorId: doctor._id, userId: user._id });
+    }
+
     res.json({ message: 'User deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
