@@ -32,6 +32,7 @@ export default function DatePickerInput({
   onChange,
   min,
   max,
+  isDateDisabled: customIsDateDisabled,
   placeholder = "Select date",
   portal = true,
   disabled = false,
@@ -51,6 +52,7 @@ export default function DatePickerInput({
   const isDateDisabled = (day) => {
     if (minDate && day < minDate) return true;
     if (maxDate && day > maxDate) return true;
+    if (customIsDateDisabled?.(day)) return true;
     return false;
   };
 

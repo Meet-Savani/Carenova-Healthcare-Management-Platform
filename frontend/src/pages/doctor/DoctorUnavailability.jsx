@@ -92,6 +92,50 @@ export default function DoctorUnavailability() {
     },
   });
 
+  const { data: hospitalTimingsData } = useQuery({
+    queryKey: ["hospital-timings"],
+    queryFn: async () => {
+      const response = await api.get("/admin/hospital-timing");
+      return response.data || {};
+    },
+  });
+
+  const { data: selectedDayTiming } = useQuery({
+    queryKey: ["hospital-timing-effective", formData.startDate],
+    queryFn: async () => {
+      const response = await api.get(`/admin/hospital-timing/effective?date=${formData.startDate}`);
+      return response.data || null;
+    },
+    enabled: Boolean(formData.startDate),
+  });
+
+  const isHospitalClosedDate = (day) => {
+    if (!(day instanceof Date) || Number.isNaN(day.getTime())) return false;
+    // Sundays are always closed for OPD
+    if (day.getDay() === 0) return true;
+
+    const overrides = hospitalTimingsData?.overrides || [];
+    const y = day.getFullYear();
+    const m = String(day.getMonth() + 1).padStart(2, "0");
+    const d = String(day.getDate()).padStart(2, "0");
+    const iso = `${y}-${m}-${d}`;
+
+    return overrides.some((ov) => {
+      if (!ov.isClosed) return false;
+      const startIso = toIsoDateInput(ov.startDate);
+      const endIso = toIsoDateInput(ov.endDate || ov.startDate);
+      return startIso && endIso && iso >= startIso && iso <= endIso;
+    });
+  };
+
+  const filteredTimeOptions = selectedDayTiming && !selectedDayTiming.isClosed
+    ? timeOptions.filter((t) => {
+        if (selectedDayTiming.openTime && t < selectedDayTiming.openTime) return false;
+        if (selectedDayTiming.closeTime && t > selectedDayTiming.closeTime) return false;
+        return true;
+      })
+    : timeOptions;
+
   const setMutation = useMutation({
     mutationFn: async (data) => {
       await api.post("/appointments/doctor/unavailability", data);
@@ -350,6 +394,7 @@ export default function DoctorUnavailability() {
                     <DatePickerInput
                       min={today}
                       value={formData.startDate}
+                      isDateDisabled={isHospitalClosedDate}
                       onChange={(nextStart) =>
                         setFormData((prev) => ({
                           ...prev,
@@ -359,6 +404,9 @@ export default function DoctorUnavailability() {
                       }
                       placeholder="Select date"
                     />
+                    <p className="text-[11px] text-muted-foreground">
+                      Sundays and hospital-declared holidays are disabled.
+                    </p>
                   </div>
 
                   {mode === "multi-day" && (
@@ -369,6 +417,7 @@ export default function DoctorUnavailability() {
                       <DatePickerInput
                         min={formData.startDate || today}
                         value={formData.endDate}
+                        isDateDisabled={isHospitalClosedDate}
                         onChange={(nextEnd) =>
                           setFormData((prev) => ({ ...prev, endDate: nextEnd }))
                         }
@@ -405,7 +454,7 @@ export default function DoctorUnavailability() {
                       </div>
 
                       <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-2 max-h-[200px] overflow-y-auto p-3 border border-muted bg-muted/10 rounded-2xl custom-scrollbar">
-                        {timeOptions.map((t) => {
+                        {filteredTimeOptions.map((t) => {
                           const isStart = formData.startTime === t;
                           const isEnd = formData.endTime === t;
                           const isBetween =

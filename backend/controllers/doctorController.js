@@ -8,6 +8,7 @@ import { formatDate } from '../utils/dateUtils.js';
 import { isStrongPassword, PASSWORD_REQUIREMENTS_MESSAGE } from '../utils/passwordValidation.js';
 import { deleteFromSupabaseByUrl } from '../utils/supabaseStorage.js';
 import { normalizeEmail, findActiveUserByEmail } from '../utils/userEmail.js';
+import { resolveHospitalTimingForDate, normalizeUtcDate, getTodayUtcMidnight, parseHHMMToMinutes } from '../utils/hospitalTiming.js';
 
 export const getDoctors = async (req, res) => {
   try {
@@ -200,17 +201,115 @@ const validateLeavePayload = ({ type, startDate, endDate, startTime, endTime }) 
   if (!startDate) {
     return 'Start date is required.';
   }
-  const parsedStart = new Date(startDate);
-  const parsedEnd = new Date(endDate || startDate);
-  if (Number.isNaN(parsedStart.getTime()) || Number.isNaN(parsedEnd.getTime())) {
+  const parsedStart = normalizeUtcDate(startDate);
+  const parsedEnd = normalizeUtcDate(endDate || startDate);
+  if (!parsedStart || !parsedEnd) {
     return 'Invalid date format.';
   }
   if (parsedEnd < parsedStart) {
     return 'End date cannot be earlier than start date.';
   }
+  const todayUtc = getTodayUtcMidnight();
+  if (parsedStart < todayUtc) {
+    return 'Cannot request leave for a past date.';
+  }
   if (!startTime || !endTime || endTime <= startTime) {
     return 'End time must be later than start time.';
   }
+  return null;
+};
+
+const validateLeaveAgainstHospitalSchedule = async ({
+  doctorId,
+  excludeLeaveId = null,
+  type,
+  startDate,
+  endDate,
+  startTime,
+  endTime,
+}) => {
+  const startUtc = normalizeUtcDate(startDate);
+  const endUtc = normalizeUtcDate(endDate || startDate);
+
+  const isClosedMessage = (timing, dateObj) => {
+    if (timing.isSunday) {
+      return `Hospital is closed on Sunday (${formatDate(dateObj)}). Doctors cannot set leave on a hospital holiday.`;
+    }
+    const reasonLabel = timing.label ? ` (${timing.label})` : '';
+    return `Hospital is closed on ${formatDate(dateObj)}${reasonLabel}. Doctors cannot set leave on a hospital holiday.`;
+  };
+
+  if (type === 'Within a Day') {
+    const timing = await resolveHospitalTimingForDate(startUtc);
+    if (timing.isClosed) {
+      return isClosedMessage(timing, startUtc);
+    }
+
+    const isFullDay = startTime === '00:00' && endTime === '23:59';
+    if (!isFullDay) {
+      const startMin = parseHHMMToMinutes(startTime);
+      const endMin = parseHHMMToMinutes(endTime);
+      const openMin = parseHHMMToMinutes(timing.openTime);
+      const closeMin = parseHHMMToMinutes(timing.closeTime);
+      if (
+        startMin !== null &&
+        endMin !== null &&
+        openMin !== null &&
+        closeMin !== null &&
+        (startMin < openMin || endMin > closeMin)
+      ) {
+        return `Selected hours must be within hospital operating hours (${timing.openTimeLabel} - ${timing.closeTimeLabel}) on ${formatDate(startUtc)}.`;
+      }
+    }
+  } else {
+    const startTiming = await resolveHospitalTimingForDate(startUtc);
+    if (startTiming.isClosed) {
+      return isClosedMessage(startTiming, startUtc);
+    }
+    const endTiming = await resolveHospitalTimingForDate(endUtc);
+    if (endTiming.isClosed) {
+      return isClosedMessage(endTiming, endUtc);
+    }
+
+    let hasOpenDay = false;
+    const cursor = new Date(startUtc.getTime());
+    while (cursor <= endUtc) {
+      const dayTiming = await resolveHospitalTimingForDate(cursor);
+      if (!dayTiming.isClosed) {
+        hasOpenDay = true;
+        break;
+      }
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    if (!hasOpenDay) {
+      return 'All selected dates fall on hospital closed days (Sundays / holidays).';
+    }
+  }
+
+  // Prevent overlapping duplicate leave requests (pending or approved)
+  const overlapQuery = {
+    doctorId,
+    status: { $in: ['pending', 'approved'] },
+    startDate: { $lte: endUtc },
+    endDate: { $gte: startUtc },
+  };
+  if (excludeLeaveId) {
+    overlapQuery._id = { $ne: excludeLeaveId };
+  }
+  const existingLeaves = await Unavailability.find(overlapQuery).select('type startDate endDate startTime endTime').lean();
+  const hasOverlap = existingLeaves.some((leave) => {
+    const isSameDayPair = type === 'Within a Day' && leave.type === 'Within a Day';
+    if (!isSameDayPair) return true;
+    const existingFullDay = leave.startTime === '00:00' && leave.endTime === '23:59';
+    const newFullDay = startTime === '00:00' && endTime === '23:59';
+    if (existingFullDay || newFullDay) return true;
+    return startTime < leave.endTime && endTime > leave.startTime;
+  });
+
+  if (hasOverlap) {
+    return 'You already have a pending or approved leave covering the selected date/time.';
+  }
+
   return null;
 };
 
@@ -249,11 +348,23 @@ export const setUnavailability = async (req, res) => {
       return res.status(400).json({ message: validationError });
     }
 
+    const scheduleError = await validateLeaveAgainstHospitalSchedule({
+      doctorId: doctor._id,
+      type,
+      startDate,
+      endDate,
+      startTime,
+      endTime,
+    });
+    if (scheduleError) {
+      return res.status(400).json({ message: scheduleError });
+    }
+
     const unavailability = await Unavailability.create({
       doctorId: doctor._id,
       type,
-      startDate: new Date(startDate),
-      endDate: new Date(endDate || startDate),
+      startDate: normalizeUtcDate(startDate),
+      endDate: normalizeUtcDate(endDate || startDate),
       startTime,
       endTime,
       reason: typeof reason === 'string' ? reason.trim() : '',
@@ -295,9 +406,22 @@ export const updateUnavailability = async (req, res) => {
       return res.status(400).json({ message: validationError });
     }
 
+    const scheduleError = await validateLeaveAgainstHospitalSchedule({
+      doctorId: doctor._id,
+      excludeLeaveId: id,
+      type,
+      startDate,
+      endDate,
+      startTime,
+      endTime,
+    });
+    if (scheduleError) {
+      return res.status(400).json({ message: scheduleError });
+    }
+
     unavailability.type = type;
-    unavailability.startDate = new Date(startDate);
-    unavailability.endDate = new Date(endDate || startDate);
+    unavailability.startDate = normalizeUtcDate(startDate);
+    unavailability.endDate = normalizeUtcDate(endDate || startDate);
     unavailability.startTime = startTime;
     unavailability.endTime = endTime;
     unavailability.reason = typeof reason === 'string' ? reason.trim() : '';
