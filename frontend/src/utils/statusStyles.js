@@ -9,27 +9,27 @@ const STATUS_PILL_BASE =
 
 const APPOINTMENT_STATUS_CONFIG = {
   approved: {
-    color: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+    color: "bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 border-blue-500/30",
     label: "Approved",
   },
   completed: {
-    color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+    color: "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-500/30",
     label: "Completed",
   },
   pending: {
-    color: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+    color: "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300 border-amber-500/30",
     label: "Pending",
   },
   pending_reschedule: {
-    color: "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20",
+    color: "bg-violet-500/15 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300 border-violet-500/30",
     label: "Pending Reschedule",
   },
   rejected: {
-    color: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20",
+    color: "bg-red-500/15 text-red-700 dark:bg-red-500/20 dark:text-red-300 border-red-500/30",
     label: "Rejected",
   },
   cancelled: {
-    color: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20",
+    color: "bg-slate-500/15 text-slate-700 dark:bg-slate-500/25 dark:text-slate-300 border-slate-500/30",
     label: "Cancelled",
   },
 };
@@ -52,16 +52,16 @@ export function getLeaveStatusMeta(status) {
   const cfg =
     key === "pending"
       ? {
-          color: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+          color: "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300 border-amber-500/30",
           label: "Pending Approval",
         }
       : key === "rejected"
         ? {
-            color: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20",
+            color: "bg-red-500/15 text-red-700 dark:bg-red-500/20 dark:text-red-300 border-red-500/30",
             label: "Rejected",
           }
         : {
-            color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+            color: "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-500/30",
             label: "Approved",
           };
 
@@ -74,47 +74,47 @@ export function getLeaveStatusMeta(status) {
 export function getPaymentStatusMeta({ isPaid, status, payNowLabel = "Not Paid" }) {
   if (isPaid) {
     return {
-      className: `${STATUS_PILL_BASE} bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20`,
+      className: `${STATUS_PILL_BASE} bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-500/30`,
       label: "Paid",
     };
   }
 
   if (status === "rejected" || status === "cancelled") {
     return {
-      className: `${STATUS_PILL_BASE} bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20`,
+      className: `${STATUS_PILL_BASE} bg-slate-500/15 text-slate-700 dark:bg-slate-500/25 dark:text-slate-300 border-slate-500/30`,
       label: "N/A",
     };
   }
 
   return {
-    className: `${STATUS_PILL_BASE} bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20`,
+    className: `${STATUS_PILL_BASE} bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300 border-amber-500/30`,
     label: payNowLabel,
   };
 }
 
 const BLOG_STATUS_CONFIG = {
   draft: {
-    color: "bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/25",
+    color: "bg-slate-500/15 text-slate-700 dark:bg-slate-500/25 dark:text-slate-300 border-slate-500/30",
     dot: "bg-slate-500",
     label: "Draft",
   },
   pending: {
-    color: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25",
+    color: "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300 border-amber-500/30",
     dot: "bg-amber-500",
     label: "Pending Review",
   },
   approved: {
-    color: "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25",
+    color: "bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 border-blue-500/30",
     dot: "bg-blue-500",
     label: "Approved",
   },
   published: {
-    color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+    color: "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-500/30",
     dot: "bg-emerald-500",
     label: "Published",
   },
   rejected: {
-    color: "bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/25",
+    color: "bg-red-500/15 text-red-700 dark:bg-red-500/20 dark:text-red-300 border-red-500/30",
     dot: "bg-red-500",
     label: "Rejected",
   },

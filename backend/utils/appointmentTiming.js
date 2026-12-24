@@ -1,5 +1,7 @@
 const APPOINTMENT_SLOT_DURATION_MINUTES = 30;
 const AUTO_COMPLETE_AFTER_MINUTES = 30;
+// Default to IST (+05:30) so UTC hosts like Render match hospital wall-clock times.
+const HOSPITAL_TZ_OFFSET_MINUTES = Number(process.env.HOSPITAL_TZ_OFFSET_MINUTES ?? 330);
 
 /**
  * Parse 12-hour slot strings such as "10:00 AM" or "02:30 PM" into 24h hours/minutes.
@@ -24,7 +26,7 @@ const parseAppointmentTime = (timeStr) => {
 };
 
 /**
- * Compute start, nominal end (+30m), and auto-complete cutoff (+30m) in local wall time.
+ * Compute start, nominal end (+30m), and auto-complete cutoff (+30m) in hospital wall time (IST by default).
  */
 const getAppointmentWindow = (appointment) => {
   if (!appointment?.date || !appointment?.time) return null;
@@ -44,7 +46,10 @@ const getAppointmentWindow = (appointment) => {
   const month = isUtcMidnight ? dateObj.getUTCMonth() : dateObj.getMonth();
   const day = isUtcMidnight ? dateObj.getUTCDate() : dateObj.getDate();
 
-  const start = new Date(year, month, day, parsedTime.hours, parsedTime.minutes, 0, 0);
+  const startMs =
+    Date.UTC(year, month, day, parsedTime.hours, parsedTime.minutes, 0, 0) -
+    HOSPITAL_TZ_OFFSET_MINUTES * 60 * 1000;
+  const start = new Date(startMs);
   const end = new Date(start.getTime() + APPOINTMENT_SLOT_DURATION_MINUTES * 60 * 1000);
   const autoCompleteAt = new Date(start.getTime() + AUTO_COMPLETE_AFTER_MINUTES * 60 * 1000);
 
