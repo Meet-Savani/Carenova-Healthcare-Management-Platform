@@ -4,11 +4,11 @@ import { shouldAutoCompleteAppointment } from './appointmentTiming.js';
 
 let activeRun = null;
 let lastRunTimestamp = 0;
-const AUTO_COMPLETE_COOLDOWN_MS = 30 * 1000;
+const AUTO_COMPLETE_COOLDOWN_MS = 15 * 1000;
 
 /**
- * Transitions approved appointments past their 30-minute window (+1 min grace, e.g. 10:31 for 10:00 AM)
- * to `completed` and notifies connected panels.
+ * Transitions approved appointments past their 30-minute window (e.g. 10:30 AM for 10:00 AM)
+ * to `completed` (even if payment is pending) and notifies connected panels.
  */
 export const autoCompleteExpiredAppointments = async ({ force = false } = {}) => {
   if (activeRun) return activeRun;

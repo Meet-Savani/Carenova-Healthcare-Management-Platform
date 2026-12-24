@@ -7,7 +7,7 @@ import Payment from '../models/Payment.js';
 import Review from '../models/Review.js';
 import { createNotification } from './notificationController.js';
 import { getIO } from '../socket.js';
-import { canDoctorCompleteAppointment } from '../utils/appointmentTiming.js';
+import { canDoctorCompleteAppointment, shouldAutoCompleteAppointment } from '../utils/appointmentTiming.js';
 import { autoCompleteExpiredAppointments } from '../utils/autoCompleteAppointments.js';
 import { formatDate } from '../utils/dateUtils.js';
 import Notification from '../models/Notification.js';
@@ -183,9 +183,19 @@ export const updateAppointmentStatus = async (req, res) => {
       if (appointment.status !== 'approved') {
         return res.status(400).json({ message: 'Only approved appointments can be marked as completed.' });
       }
+      if (shouldAutoCompleteAppointment(appointment)) {
+        appointment.status = 'completed';
+        appointment.updatedAt = new Date();
+        await appointment.save();
+        try {
+          const io = getIO();
+          io.emit('data_updated', { type: 'appointments', autoCompleted: true, appointmentId: appointment._id });
+        } catch (sErr) {}
+        return res.json(appointment);
+      }
       if (!canDoctorCompleteAppointment(appointment)) {
         return res.status(400).json({
-          message: `Appointment cannot be completed before its scheduled start time (${appointment.time}).`
+          message: `Appointment can only be manually completed during its 30-minute slot starting at ${appointment.time}.`
         });
       }
     }

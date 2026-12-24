@@ -27,6 +27,12 @@ export const createPrescription = async (req, res) => {
       });
     }
 
+    if (!appointment.isPaid) {
+      return res.status(403).json({
+        message: 'Prescriptions can only be assigned after payment is completed.'
+      });
+    }
+
     const prescription = await Prescription.create({
       appointmentId,
       patientId: appointment.patientId,
@@ -124,10 +130,16 @@ export const updatePrescription = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to update this prescription' });
     }
 
-    const appointment = await Appointment.findById(prescription.appointmentId).select('status').lean();
+    const appointment = await Appointment.findById(prescription.appointmentId).select('status isPaid').lean();
     if (!appointment || appointment.status !== 'completed') {
       return res.status(403).json({
         message: 'Prescriptions can only be assigned or updated after the appointment is completed.'
+      });
+    }
+
+    if (!appointment.isPaid) {
+      return res.status(403).json({
+        message: 'Prescriptions can only be assigned or updated after payment is completed.'
       });
     }
 

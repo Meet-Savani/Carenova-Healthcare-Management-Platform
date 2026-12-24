@@ -1,5 +1,5 @@
 const APPOINTMENT_SLOT_DURATION_MINUTES = 30;
-const AUTO_COMPLETE_AFTER_MINUTES = 31;
+const AUTO_COMPLETE_AFTER_MINUTES = 30;
 
 /**
  * Parse 12-hour slot strings such as "10:00 AM" or "02:30 PM" into 24h hours/minutes.
@@ -24,7 +24,7 @@ const parseAppointmentTime = (timeStr) => {
 };
 
 /**
- * Compute start, nominal end (+30m), and auto-complete cutoff (+31m) in local wall time.
+ * Compute start, nominal end (+30m), and auto-complete cutoff (+30m) in local wall time.
  */
 const getAppointmentWindow = (appointment) => {
   if (!appointment?.date || !appointment?.time) return null;
@@ -56,7 +56,7 @@ export const canDoctorCompleteAppointment = (appointment, now = new Date()) => {
   const window = getAppointmentWindow(appointment);
   if (!window) return false;
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
-  return nowMs >= window.start.getTime();
+  return nowMs >= window.start.getTime() && nowMs < window.end.getTime();
 };
 
 export const shouldAutoCompleteAppointment = (appointment, now = new Date()) => {

@@ -328,7 +328,7 @@ export default function DoctorAppointments() {
                               <Activity className="w-3 h-3 mr-1 shrink-0" /> {hasAssignedVitals ? "Update Vitals" : "Vitals"}
                             </Button>
                           )}
-                          {a.status === 'completed' && (!presc || canUpdatePrescription(presc, now)) && (
+                          {a.status === 'completed' && a.isPaid && (!presc || canUpdatePrescription(presc, now)) && (
                             <Button
                               size="sm"
                               variant="outline"

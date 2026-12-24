@@ -94,7 +94,7 @@ export default function DoctorPrescriptions() {
                   </tr>
                 ) : (
                   paginatedAppointments.map((appt) => {
-                    const canAssign = appt.status === "completed";
+                    const canAssign = appt.status === "completed" && Boolean(appt.isPaid);
                     const existingPresc = prescriptionByAppointmentId.get(String(appt._id)) || null;
                     const isUpdateExpired = Boolean(existingPresc) && !canUpdatePrescription(existingPresc, now);
                     const statusMeta = getAppointmentStatusMeta(appt.status);
@@ -135,6 +135,10 @@ export default function DoctorPrescriptions() {
                                 {existingPresc ? "Update Rx" : "Assign Rx"}
                               </Button>
                             )
+                          ) : appt.status === "completed" && !appt.isPaid ? (
+                            <span className="text-xs font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                              Payment Pending
+                            </span>
                           ) : appt.status === "approved" ? (
                             <Link
                               to="/doctor/appointments"

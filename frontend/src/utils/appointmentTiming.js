@@ -1,5 +1,5 @@
 const APPOINTMENT_SLOT_DURATION_MINUTES = 30;
-const AUTO_COMPLETE_AFTER_MINUTES = 31;
+const AUTO_COMPLETE_AFTER_MINUTES = 30;
 
 const parseAppointmentTime = (timeStr) => {
   if (!timeStr || typeof timeStr !== "string") return null;
@@ -50,7 +50,7 @@ export const canDoctorCompleteAppointment = (appointment, now = Date.now()) => {
   const window = getAppointmentWindow(appointment);
   if (!window) return false;
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
-  return nowMs >= window.start.getTime();
+  return nowMs >= window.start.getTime() && nowMs < window.end.getTime();
 };
 
 const PRESCRIPTION_UPDATE_WINDOW_MS = 24 * 60 * 60 * 1000;
