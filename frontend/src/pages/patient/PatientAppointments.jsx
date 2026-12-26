@@ -173,10 +173,12 @@ export default function PatientAppointments() {
     const pdfWindow = openPdfPlaceholderTab();
     try {
       let transactionId = `CC-${appt._id.slice(-8).toUpperCase()}`;
+      let paymentDate = null;
       try {
         const payRes = await api.get(`/appointments/appointments/${appt._id}/payment`);
-        if (payRes.data && payRes.data.transactionId) {
-          transactionId = payRes.data.transactionId;
+        if (payRes.data) {
+          if (payRes.data.transactionId) transactionId = payRes.data.transactionId;
+          if (payRes.data.createdAt) paymentDate = payRes.data.createdAt;
         }
       } catch (err) {
         console.warn("Could not fetch payment record", err);
@@ -186,6 +188,8 @@ export default function PatientAppointments() {
         patientName: user?.fullName || "Patient",
         doctorName: appt.doctorId?.userId?.fullName || "Doctor",
         date: appt.date,
+        bookingDate: appt.createdAt,
+        paymentDate,
         amount: appt.chargeAmount,
         paymentStatus: appt.isPaid ? "SUCCESSFUL" : "PENDING",
         transactionId,
@@ -268,9 +272,8 @@ export default function PatientAppointments() {
                       <tr key={a._id} className="hover:bg-muted/35 transition-colors">
                         <td className="px-3.5 py-3 font-bold text-primary whitespace-nowrap">Dr. {a.doctorId?.userId?.fullName || "Doctor"}</td>
                         <td className="px-3.5 py-3 whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                          <div className="flex flex-col leading-tight gap-0.5 whitespace-nowrap">
                             <span className="text-foreground font-semibold whitespace-nowrap">{formatDate(a.date)}</span>
-                            <span className="text-muted-foreground/60">•</span>
                             <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">{a.time}</span>
                           </div>
                         </td>

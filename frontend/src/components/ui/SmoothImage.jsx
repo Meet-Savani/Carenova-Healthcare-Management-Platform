@@ -13,6 +13,7 @@ export default function SmoothImage({
   placeholderClassName = "",
   loading = "lazy",
   decoding = "async",
+  fetchPriority = "auto",
   fallback = null,
   ...props
 }) {
@@ -48,12 +49,13 @@ export default function SmoothImage({
         alt={alt}
         loading={loading}
         decoding={decoding}
+        fetchPriority={fetchPriority}
         onLoad={() => setLoaded(true)}
         onError={() => setErrored(true)}
         className={cn(
           loaded ? "opacity-100" : "opacity-0",
           className,
-          "transition-all duration-500 ease-out"
+          "transition-opacity duration-300 ease-out"
         )}
         {...props}
       />

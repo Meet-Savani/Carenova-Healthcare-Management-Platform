@@ -36,6 +36,8 @@ export default function DoctorBilling() {
       patientName: pay.patientId?.fullName || "Patient",
       doctorName: user?.fullName || "Doctor",
       date: appt?.date || pay.createdAt,
+      bookingDate: appt?.createdAt,
+      paymentDate: pay.createdAt,
       amount: pay.amount,
       paymentStatus: "SUCCESSFUL",
       transactionId: pay.transactionId,

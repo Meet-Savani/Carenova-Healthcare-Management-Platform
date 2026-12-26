@@ -29,32 +29,58 @@ const downloadFile = (url, name) => {
   document.body.removeChild(link);
 };
 
-const MessageBubble = ({ m, isMe, onSelectMedia, onDownload }) => {
+const MessageBubble = ({ m, isMe, senderLabel, onSelectMedia, onDownload }) => {
+  const timeStr = format(new Date(m.createdAt), "hh:mm a");
   return (
-    <motion.div 
-      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+    <motion.div
+      initial={{ opacity: 0, y: 6, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      className={`flex ${isMe ? "justify-end" : "justify-start"} mb-6 relative group`}
+      transition={{ duration: 0.14 }}
+      className={`flex ${isMe ? "justify-end" : "justify-start"} mb-1.5 relative group`}
     >
-      <div className={`max-w-[85%] md:max-w-[70%] transition-colors duration-300 p-0 relative border shadow-sm ${
-        isMe 
-          ? "bg-primary text-primary-foreground rounded-2xl shadow-lg shadow-primary/20 border-primary" 
-          : "bg-card text-foreground rounded-2xl border-border shadow-sm"
-      }`}>
-        {m.type === "text" && <div className="p-4"><p className="text-sm font-medium leading-relaxed break-words">{m.message}</p></div>}
+      <div
+        className={`w-fit max-w-[82%] md:max-w-[65%] transition-colors duration-200 relative border shadow-xs ${
+          isMe
+            ? "bg-primary text-primary-foreground rounded-lg rounded-tr-none border-primary"
+            : "bg-card text-foreground rounded-lg rounded-tl-none border-border"
+        } ${m._optimistic ? "opacity-80" : ""}`}
+      >
+        {senderLabel && (
+          <div
+            className={`px-2.5 pt-1 text-[10px] font-bold tracking-wide leading-tight ${
+              isMe ? "text-primary-foreground/85" : "text-primary"
+            }`}
+          >
+            {senderLabel}
+          </div>
+        )}
+        {m.type === "text" && (
+          <div className={`px-3 ${senderLabel ? "pt-0.5" : "pt-1.5"} pb-2 flex flex-wrap items-end justify-end gap-x-2.5`}>
+            <p className="text-[14px] font-normal leading-[1.35] break-words whitespace-pre-wrap max-w-full">
+              {m.message}
+            </p>
+            <span
+              className={`text-[10px] font-medium leading-none whitespace-nowrap select-none translate-y-[4px] ml-auto ${
+                isMe ? "text-primary-foreground/75" : "text-muted-foreground"
+              }`}
+            >
+              {timeStr}
+            </span>
+          </div>
+        )}
         
         {m.type === "call" && (
-            <div className={`p-4 flex items-center gap-4 rounded-2xl ${isMe ? "bg-white/10" : "bg-muted/50"}`}>
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm shrink-0 ${
-                    isMe ? "bg-white/20 text-white" : "bg-card text-primary border border-border"
+            <div className="px-3 pt-2.5 pb-1 flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    isMe ? "bg-white/20 text-white" : "bg-muted text-primary border border-border"
                 }`}>
-                    {m.message.includes("Video") ? <VideoIcon className="w-6 h-6" /> : <Phone className="w-6 h-6" />}
+                    {m.message.includes("Video") ? <VideoIcon className="w-5 h-5" /> : <Phone className="w-5 h-5" />}
                 </div>
                 <div className="flex-1 min-w-0">
-                    <p className={`text-sm font-black tracking-tight ${isMe ? "text-primary-foreground" : "text-foreground"}`}>
+                    <p className={`text-sm font-bold tracking-tight leading-tight ${isMe ? "text-primary-foreground" : "text-foreground"}`}>
                         {m.message}
                     </p>
-                    <p className={`text-[10px] font-bold uppercase tracking-widest mt-1 ${isMe ? "text-primary-foreground/75" : "text-muted-foreground"}`}>
+                    <p className={`text-[10px] font-semibold uppercase tracking-wider mt-0.5 ${isMe ? "text-primary-foreground/75" : "text-muted-foreground"}`}>
                         {m.message.includes("Missed") || m.message.includes("Rejected") || m.message.includes("Cancelled") ? "Incomplete" : "Voice/Video Session"}
                     </p>
                 </div>
@@ -108,11 +134,17 @@ const MessageBubble = ({ m, isMe, onSelectMedia, onDownload }) => {
             </div>
           )}
 
-        <div className="px-3 pb-2 flex justify-end">
-          <span className={`text-[9px] font-black uppercase tracking-widest opacity-80 ${isMe ? "text-primary-foreground/85" : "text-muted-foreground"}`}>
-            {format(new Date(m.createdAt), 'hh:mm a')}
-          </span>
-        </div>
+        {m.type !== "text" && (
+          <div className="px-3 pb-1 pt-0.5 flex justify-end leading-none">
+            <span
+              className={`text-[10px] font-medium leading-none whitespace-nowrap select-none ${
+                isMe ? "text-primary-foreground/75" : "text-muted-foreground"
+              }`}
+            >
+              {timeStr}
+            </span>
+          </div>
+        )}
       </div>
     </motion.div>
   );
@@ -137,41 +169,53 @@ export default function ConsultationChats() {
   const [acceptType, setAcceptType] = useState("*");
   const scrollRef = useRef();
   const fileInputRef = useRef(null);
+  const msgInputRef = useRef(null);
+
+  const isAdmin = user?.role === "admin";
+  const chatsQueryKey = isAdmin ? "admin-all-chats" : "my-consultation-chats";
 
   const { data: chats, isLoading: chatsLoading } = useQuery({
-    queryKey: ["my-consultation-chats", user?._id],
+    queryKey: [chatsQueryKey, user?._id],
     queryFn: async () => {
-      const response = await api.get("/chat/my-chats");
+      const endpoint = isAdmin ? "/chat/admin/all" : "/chat/my-chats";
+      const response = await api.get(endpoint);
       return response.data || [];
     },
+    enabled: Boolean(user?._id),
   });
 
   const [chatCreating, setChatCreating] = useState(false);
+  const fetchedApptIdRef = useRef(null);
   useEffect(() => {
     if (!appointmentId || !chats) return;
 
-    const existingChat = chats.find(c => 
+    const existingChat = chats.find((c) =>
       (typeof c.appointmentId === 'object' ? c.appointmentId?._id === appointmentId : c.appointmentId === appointmentId)
     );
 
     if (existingChat) {
       setSelectedChat(existingChat);
-    } else if (!chatCreating) {
+      fetchedApptIdRef.current = appointmentId;
+    } else if (!chatCreating && fetchedApptIdRef.current !== appointmentId) {
+      fetchedApptIdRef.current = appointmentId;
       setChatCreating(true);
       api.get(`/chat/${appointmentId}`)
-        .then(() => {
-          queryClient.invalidateQueries({ queryKey: ["my-consultation-chats"] });
+        .then((res) => {
+          if (res.data) {
+            setSelectedChat(res.data);
+          }
+          queryClient.invalidateQueries({ queryKey: [chatsQueryKey] });
         })
         .catch((err) => {
-          console.error("Failed to create chat:", err);
-          const msg = err.response?.data?.message || "Could not start chat. Ensure the appointment is approved.";
+          console.error("Failed to open chat:", err);
+          const msg = err.response?.data?.message || "Could not open chat. Ensure the appointment is approved.";
           toast({ title: "Chat Error", description: msg, variant: "destructive" });
         })
         .finally(() => setChatCreating(false));
     }
-  }, [appointmentId, chats, chatCreating, queryClient, toast]);
+  }, [appointmentId, chats, chatCreating, chatsQueryKey, queryClient, toast]);
 
-  const { data: initialMessages } = useQuery({
+  const { data: initialMessages, isLoading: messagesLoading } = useQuery({
     queryKey: ["chat-messages", selectedChat?._id],
     queryFn: async () => {
       const response = await api.get(`/chat/messages/${selectedChat._id}`);
@@ -180,14 +224,39 @@ export default function ConsultationChats() {
     enabled: !!selectedChat?._id,
   });
 
+  const clearChatUnreadLocally = (chatId) => {
+    if (!chatId || isAdmin) return;
+    queryClient.setQueryData([chatsQueryKey, user?._id], (old) => {
+      if (!Array.isArray(old)) return old;
+      const next = old.map((c) => (c._id === chatId ? { ...c, unreadCount: 0 } : c));
+      const remainingChatsWithUnread = next.filter((c) => (c.unreadCount || 0) > 0).length;
+      window.dispatchEvent(
+        new CustomEvent("carenova:refresh-unread-chats", {
+          detail: { count: remainingChatsWithUnread },
+        })
+      );
+      return next;
+    });
+  };
+
   useEffect(() => {
     if (!selectedChat?._id) return;
+    setMessages([]);
+    if (!isAdmin) {
+      setTimeout(() => msgInputRef.current?.focus(), 0);
+      clearChatUnreadLocally(selectedChat._id);
+    }
+    if (isAdmin) return;
     const markRead = async () => {
-      await api.put(`/chat/messages/${selectedChat._id}/read`);
-      queryClient.invalidateQueries({ queryKey: ["my-consultation-chats"] });
+      try {
+        await api.put(`/chat/messages/${selectedChat._id}/read`);
+        window.dispatchEvent(new Event("carenova:refresh-unread-chats"));
+      } catch (err) {
+        console.error("Failed to mark chat read:", err);
+      }
     };
     markRead();
-  }, [selectedChat?._id, queryClient]);
+  }, [selectedChat?._id, isAdmin, queryClient]);
 
   useEffect(() => {
     if (initialMessages) setMessages(initialMessages);
@@ -202,35 +271,60 @@ export default function ConsultationChats() {
           if (prev.find(m => m._id === newMsg._id)) return prev;
           return [...prev, newMsg];
         });
-        api.put(`/chat/messages/${selectedChat._id}/read`);
+        if (!isAdmin) {
+          clearChatUnreadLocally(selectedChat._id);
+          api.put(`/chat/messages/${selectedChat._id}/read`).then(() => {
+            window.dispatchEvent(new Event("carenova:refresh-unread-chats"));
+          }).catch(() => {});
+        }
       } else {
-        queryClient.invalidateQueries({ queryKey: ["my-consultation-chats"] });
+        queryClient.invalidateQueries({ queryKey: [chatsQueryKey] });
       }
     };
     socket.on("receive_message", onMsg);
     return () => socket.off("receive_message", onMsg);
-  }, [selectedChat?._id, queryClient]);
+  }, [selectedChat?._id, isAdmin, chatsQueryKey, queryClient]);
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
   const onSend = async (e) => {
-    e.preventDefault();
-    if (!msgInput.trim() || !selectedChat) return;
+    if (e?.preventDefault) e.preventDefault();
+    const text = msgInput.trim();
+    if (!text || !selectedChat) return;
+
+    const chatId = selectedChat._id;
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const optimisticMsg = {
+      _id: tempId,
+      chatId,
+      senderId: user?._id,
+      message: text,
+      type: "text",
+      createdAt: new Date().toISOString(),
+      _optimistic: true,
+    };
+
+    setMsgInput("");
+    setMessages((prev) => [...prev, optimisticMsg]);
+    msgInputRef.current?.focus();
+
     try {
-      const res = await api.post("/chat/messages", { 
-        chatId: selectedChat._id, 
-        message: msgInput, 
-        type: "text" 
+      const res = await api.post("/chat/messages", {
+        chatId,
+        message: text,
+        type: "text",
       });
-      setMessages(prev => {
-        if (prev.find(m => m._id === res.data._id)) return prev;
-        return [...prev, res.data];
+      setMessages((prev) => {
+        const withoutTemp = prev.filter((m) => m._id !== tempId);
+        if (withoutTemp.find((m) => m._id === res.data._id)) return withoutTemp;
+        return [...withoutTemp, res.data];
       });
-      socket.emit("send_message", { ...res.data, chatId: selectedChat._id });
-      setMsgInput("");
+      socket.emit("send_message", { ...res.data, chatId });
     } catch (err) {
+      setMessages((prev) => prev.filter((m) => m._id !== tempId));
+      setMsgInput(text);
       toast({ title: "Message Failed", variant: "destructive" });
     }
   };
@@ -309,27 +403,90 @@ export default function ConsultationChats() {
 
 
 
-  const filteredChats = chats?.filter(chat => {
-    const other = chat.participants.find(p => p._id !== user?._id);
-    return other?.fullName?.toLowerCase().includes(search.toLowerCase());
+  const getOtherParticipant = (chat) => chat?.participants?.find(p => p._id !== user?._id);
+
+  const formatDoctorLabel = (name) => {
+    const trimmed = (name || "").trim();
+    if (!trimmed) return "Doctor";
+    return /^dr\.?\s+/i.test(trimmed) ? trimmed : `Dr. ${trimmed}`;
+  };
+
+  const getChatDisplayTitle = (chat) => {
+    if (!chat) return "";
+    if (isAdmin) {
+      const docName = chat.appointmentId?.doctorId?.userId?.fullName;
+      const patName = chat.appointmentId?.patientId?.fullName;
+      if (docName || patName) {
+        return `${docName ? formatDoctorLabel(docName) : "Doctor"} & ${patName || "Patient"}`;
+      }
+      const names = (chat.participants || []).map((p) =>
+        p?.role === "doctor" ? formatDoctorLabel(p?.fullName) : p?.fullName
+      ).filter(Boolean);
+      return names.join(" & ") || "Consultation Chat";
+    }
+    const other = getOtherParticipant(chat);
+    if (other?.role === "doctor" || user?.role === "patient") {
+      return formatDoctorLabel(other?.fullName);
+    }
+    return other?.fullName || "Conversation";
+  };
+
+  const getChatAvatarInitial = (chat) => {
+    if (!chat) return "C";
+    const docName = chat.appointmentId?.doctorId?.userId?.fullName;
+    if (isAdmin && docName) return docName.replace(/^dr\.?\s+/i, "").charAt(0).toUpperCase() || "D";
+    const other = getOtherParticipant(chat);
+    const raw = (other?.fullName || "").replace(/^dr\.?\s+/i, "").trim();
+    return raw.charAt(0).toUpperCase() || "C";
+  };
+
+  const getAdminSenderInfo = (m, chat) => {
+    if (!isAdmin) return { isMe: m.senderId === user?._id, senderLabel: null };
+    if (String(m.senderId) === String(user?._id)) {
+      return { isMe: true, senderLabel: "Admin" };
+    }
+    const participant = chat?.participants?.find((p) => String(p._id) === String(m.senderId));
+    if (participant?.role === "doctor") {
+      return { isMe: true, senderLabel: `Dr. ${participant.fullName}` };
+    }
+    if (participant?.role === "patient") {
+      return { isMe: false, senderLabel: participant.fullName };
+    }
+    const docUser = chat?.appointmentId?.doctorId?.userId;
+    if (docUser?._id && String(docUser._id) === String(m.senderId)) {
+      return { isMe: true, senderLabel: `Dr. ${docUser.fullName}` };
+    }
+    const patUser = chat?.appointmentId?.patientId;
+    if (patUser?._id && String(patUser._id) === String(m.senderId)) {
+      return { isMe: false, senderLabel: patUser.fullName };
+    }
+    return { isMe: false, senderLabel: participant?.fullName || "User" };
+  };
+
+  const filteredChats = chats?.filter((chat) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    if (isAdmin) {
+      return getChatDisplayTitle(chat).toLowerCase().includes(q);
+    }
+    const other = getOtherParticipant(chat);
+    return other?.fullName?.toLowerCase().includes(q);
   });
 
-  const getOtherParticipant = (chat) => chat?.participants.find(p => p._id !== user?._id);
-
-  const totalUnread = chats?.reduce((acc, chat) => acc + (chat.unreadCount || 0), 0) || 0;
+  const totalUnread = isAdmin ? 0 : (chats?.reduce((acc, chat) => acc + (chat.unreadCount || 0), 0) || 0);
 
 
 
   return (
     <DashboardLayout role={user?.role}>
-      <div className="max-w-[1400px] mx-auto h-[calc(100dvh-130px)] min-h-[440px] bg-card rounded-2xl shadow-sm border border-border overflow-hidden flex">
+      <div className="max-w-[1400px] mx-auto h-[calc(100dvh-96px)] lg:h-[calc(100dvh-100px)] min-h-[420px] bg-card rounded-2xl shadow-sm border border-border overflow-hidden flex">
         
         {/* Left Sidebar - Chat List */}
-        <aside className={`w-full md:w-[320px] border-r border-border flex flex-col bg-muted/30 ${selectedChat ? 'hidden md:flex' : 'flex'}`}>
-          <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
+        <aside className={`w-full md:w-[290px] border-r border-border flex flex-col bg-muted/30 ${selectedChat ? 'hidden md:flex' : 'flex'}`}>
+          <div className="p-3 sm:p-4 space-y-2.5">
              <div className="flex items-center justify-between">
                 <div>
-                   <h2 className="text-xl font-black text-foreground tracking-tight flex items-center gap-2">
+                   <h2 className="text-lg font-black text-foreground tracking-tight flex items-center gap-2">
                     Messages 
                     {totalUnread > 0 && (
                       <span className="bg-red-500 text-white text-[10px] h-5 w-5 rounded-full flex items-center justify-center shadow-sm">
@@ -340,17 +497,17 @@ export default function ConsultationChats() {
                 </div>
              </div>
              <div className="relative group">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
                 <Input 
                   placeholder="Search..." 
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="h-12 pl-12 rounded-2xl border-none bg-card shadow-sm focus:ring-primary/20 font-bold text-sm text-foreground"
+                  className="h-9 pl-9 rounded-xl border-none bg-card shadow-sm focus:ring-primary/20 font-medium text-sm text-foreground"
                 />
              </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-4 space-y-2 pb-8 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto px-2.5 space-y-1 pb-4 custom-scrollbar">
              {chatsLoading ? (
                <div className="flex flex-col items-center justify-center h-full">
                   <HeartbeatLoader />
@@ -362,30 +519,32 @@ export default function ConsultationChats() {
                </div>
              ) : (
                filteredChats.map((chat) => {
-                 const other = getOtherParticipant(chat);
+                 const displayTitle = getChatDisplayTitle(chat);
                  const isActive = selectedChat?._id === chat._id;
-                 const hasUnread = chat.unreadCount > 0;
+                 const hasUnread = !isAdmin && !isActive && chat.unreadCount > 0;
 
                  return (
                     <motion.div 
                       key={chat._id}
-                      onClick={() => setSelectedChat(chat)}
-                      whileHover={{ x: 5 }}
-                      className={`p-4 rounded-[1.5rem] cursor-pointer transition-all flex items-center gap-4 ${
-                        isActive ? 'bg-primary text-primary-foreground shadow-xl shadow-primary/20' : 'bg-transparent hover:bg-card text-muted-foreground'
+                      onClick={() => {
+                        setSelectedChat(chat);
+                        clearChatUnreadLocally(chat._id);
+                      }}
+                      className={`px-3 py-2.5 rounded-xl cursor-pointer transition-colors flex items-center gap-3 ${
+                        isActive ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20' : 'bg-transparent hover:bg-card text-muted-foreground'
                       }`}
                     >
-                     <div className="relative">
-                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-lg ${
+                     <div className="relative shrink-0">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm ${
                           isActive ? 'bg-primary-foreground/20' : 'bg-muted text-muted-foreground'
                         }`}>
-                          {other?.fullName?.charAt(0)}
+                          {getChatAvatarInitial(chat)}
                         </div>
-                       <div className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-card" />
+                       <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-card" />
                      </div>
                      <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start mb-0.5">
-                           <p className={`font-black text-sm truncate ${isActive ? 'text-primary-foreground' : 'text-foreground'}`}>{other?.fullName}</p>
+                           <p className={`font-black text-sm truncate ${isActive ? 'text-primary-foreground' : 'text-foreground'}`}>{displayTitle}</p>
                            <span className={`text-[9px] font-bold uppercase ${isActive ? 'text-primary-foreground/60' : 'text-muted-foreground'}`}>
                              {chat.lastMessage ? format(new Date(chat.updatedAt), 'HH:mm') : ''}
                            </span>
@@ -425,36 +584,58 @@ export default function ConsultationChats() {
           ) : (
             <>
               {/* Header */}
-              <header className="px-4 sm:px-8 py-4 flex items-center justify-between gap-2 border-b border-border bg-card shadow-sm">
-                 <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                    <Button variant="ghost" size="icon" className="md:hidden rounded-full shrink-0" onClick={() => setSelectedChat(null)}>
-                       <ChevronLeft className="w-6 h-6" />
+              <header className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-border bg-card shadow-sm">
+                 <div className="flex items-center gap-3 min-w-0">
+                    <Button variant="ghost" size="icon" className="md:hidden rounded-full h-8 w-8 shrink-0" onClick={() => setSelectedChat(null)}>
+                       <ChevronLeft className="w-5 h-5" />
                     </Button>
-                     <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-black text-lg sm:text-xl shadow-md shrink-0">
-                       {getOtherParticipant(selectedChat)?.fullName?.charAt(0)}
+                     <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-black text-base shadow-sm shrink-0">
+                       {getChatAvatarInitial(selectedChat)}
                     </div>
                     <div className="min-w-0">
-                       <h4 className="font-black text-foreground tracking-tight leading-tight truncate">{getOtherParticipant(selectedChat)?.fullName}</h4>
+                       <h4 className="font-bold text-sm sm:text-base text-foreground tracking-tight leading-tight truncate">{getChatDisplayTitle(selectedChat)}</h4>
                     </div>
                  </div>
-                 <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                    <Button variant="ghost" size="icon" className="rounded-xl h-9 w-9 sm:h-10 sm:w-10 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors" onClick={() => initGlobalCall('audio')}><Phone className="w-5 h-5" /></Button>
-                    <Button variant="ghost" size="icon" className="rounded-xl h-9 w-9 sm:h-10 sm:w-10 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors" onClick={() => initGlobalCall('video')}><VideoIcon className="w-5 h-5" /></Button>
-                    <div className="h-6 w-px bg-border mx-1 sm:mx-2" />
-                    <Button variant="ghost" size="icon" className="rounded-xl h-9 w-9 sm:h-10 sm:w-10 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors" onClick={() => setSelectedChat(null)}><X className="w-5 h-5" /></Button>
+                 <div className="flex items-center gap-1 shrink-0">
+                    {!isAdmin && (
+                      <>
+                        <Button variant="ghost" size="icon" className="rounded-xl h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors" onClick={() => initGlobalCall('audio')}><Phone className="w-4 h-4" /></Button>
+                        <Button variant="ghost" size="icon" className="rounded-xl h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors" onClick={() => initGlobalCall('video')}><VideoIcon className="w-4 h-4" /></Button>
+                        <div className="h-5 w-px bg-border mx-1" />
+                      </>
+                    )}
+                    <Button variant="ghost" size="icon" className="rounded-xl h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors" onClick={() => setSelectedChat(null)}><X className="w-4 h-4" /></Button>
                  </div>
               </header>
 
               {/* Chat Body */}
-              <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-6 sm:py-8 bg-muted/20 custom-scrollbar">
-                 <AnimatePresence>
-                   {messages.map((m, i) => <MessageBubble key={m._id || `msg-${i}`} m={m} isMe={m.senderId === user?._id} onSelectMedia={setSelectedMedia} onDownload={downloadFile} />)}
-                 </AnimatePresence>
-                 <div ref={scrollRef} className="h-4" />
+              <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-3 sm:py-4 bg-muted/20 custom-scrollbar">
+                 {messagesLoading && messages.length === 0 ? (
+                   <div className="flex items-center justify-center h-full">
+                     <HeartbeatLoader />
+                   </div>
+                 ) : (
+                   <AnimatePresence>
+                     {messages.map((m, i) => {
+                       const { isMe, senderLabel } = getAdminSenderInfo(m, selectedChat);
+                       return (
+                         <MessageBubble
+                           key={m._id || `msg-${i}`}
+                           m={m}
+                           isMe={isMe}
+                           senderLabel={senderLabel}
+                           onSelectMedia={setSelectedMedia}
+                           onDownload={downloadFile}
+                         />
+                       );
+                     })}
+                   </AnimatePresence>
+                 )}
+                 <div ref={scrollRef} className="h-1" />
               </div>
 
               {/* Input Area */}
-              <footer className="px-4 sm:px-8 py-4 sm:py-6 bg-card border-t border-border shadow-[0_-10px_40px_rgba(0,0,0,0.02)]">
+              <footer className="px-3 sm:px-4 py-2.5 sm:py-3 bg-card border-t border-border">
                 {preview && (
                   <motion.div 
                     initial={{ scale: 0.95, opacity: 0 }}
@@ -482,8 +663,8 @@ export default function ConsultationChats() {
                 <form onSubmit={onSend} className="flex items-center gap-2 sm:gap-3">
                     <div className="relative flex gap-2">
                      <Input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} accept={acceptType} />
-                     <Button type="button" variant="ghost" size="icon" onClick={() => setShowAttachmentMenu(!showAttachmentMenu)} className={`h-11 w-11 sm:h-12 sm:w-12 rounded-[1.25rem] transition-all shadow-sm flex-shrink-0 border ${showAttachmentMenu ? 'bg-foreground text-background border-foreground' : 'bg-muted/40 border-border text-muted-foreground hover:bg-foreground hover:text-background'}`}>
-                       <MoreVertical className="w-5 h-5" />
+                     <Button type="button" variant="ghost" size="icon" onClick={() => setShowAttachmentMenu(!showAttachmentMenu)} className={`h-10 w-10 rounded-xl transition-all shadow-sm flex-shrink-0 border ${showAttachmentMenu ? 'bg-foreground text-background border-foreground' : 'bg-muted/40 border-border text-muted-foreground hover:bg-foreground hover:text-background'}`}>
+                       <MoreVertical className="w-4 h-4" />
                      </Button>
                      
                      <AnimatePresence>
@@ -522,13 +703,20 @@ export default function ConsultationChats() {
                      </AnimatePresence>
                    </div>
                     <Input 
+                     ref={msgInputRef}
                      placeholder="Type a message..." 
                      value={msgInput}
                      onChange={(e) => setMsgInput(e.target.value)}
-                     className="h-11 sm:h-12 flex-1 min-w-0 rounded-[1.25rem] border border-border bg-background font-bold px-4 sm:px-6 shadow-sm focus-visible:ring-primary/20 text-sm text-foreground"
+                     onKeyDown={(e) => {
+                       if (e.key === "Enter" && !e.shiftKey) {
+                         e.preventDefault();
+                         onSend();
+                       }
+                     }}
+                     className="h-10 flex-1 min-w-0 rounded-xl border border-border bg-background font-medium px-4 shadow-sm focus-visible:ring-primary/20 text-sm text-foreground"
                     />
-                   <Button type="submit" disabled={!msgInput.trim() && !preview} className="h-11 w-11 sm:h-12 sm:w-12 rounded-[1.25rem] bg-primary text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-primary/50 transition-all flex-shrink-0">
-                      <Send className="w-5 h-5" />
+                   <Button type="submit" disabled={!msgInput.trim() && !preview} className="h-10 w-10 rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/25 hover:shadow-primary/40 transition-all flex-shrink-0">
+                      <Send className="w-4 h-4" />
                    </Button>
                 </form>
               </footer>

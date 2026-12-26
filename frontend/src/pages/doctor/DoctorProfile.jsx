@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,6 +20,7 @@ import {
   Trash2, Plus, Clock, Camera
 } from "lucide-react";
 import { StarRatingDisplay } from "@/components/ui/StarRating";
+import HeartbeatLoader from "@/components/ui/HeartbeatLoader";
 import DoctorReviewsDialog from "@/components/reviews/DoctorReviewsDialog";
 
 export default function DoctorProfile() {
@@ -29,7 +31,7 @@ export default function DoctorProfile() {
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const [newUnavail, setNewUnavail] = useState({ date: "", time: "09:00 AM" });
 
-  const { data: doctor, refetch } = useQuery({
+  const { data: doctor, isLoading: doctorLoading, refetch } = useQuery({
     queryKey: ["doctor-me-profile", user?._id],
     queryFn: async () => {
       const response = await api.get("/appointments/doctor/me");
@@ -47,6 +49,7 @@ export default function DoctorProfile() {
   });
 
   const [imageLoading, setImageLoading] = useState(false);
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   const [imagePreview, setImagePreview] = useState("");
   const fileInputRef = useRef(null);
 
@@ -93,6 +96,7 @@ export default function DoctorProfile() {
   };
 
   const handleImageChange = async (e) => {
+    if (!isEditing) return;
     const file = e.target.files[0];
     if (!file) return;
 
@@ -166,6 +170,16 @@ export default function DoctorProfile() {
     "07:00 PM", "07:30 PM"
   ];
 
+  if (!user || doctorLoading) {
+    return (
+      <DashboardLayout role="doctor">
+        <div className="flex flex-col items-center justify-center min-h-[60vh]">
+          <HeartbeatLoader />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout role="doctor">
       <div className="space-y-6">
@@ -185,27 +199,45 @@ export default function DoctorProfile() {
              <div className="flex flex-col md:flex-row items-center gap-6">
                 <div className="relative group">
                   <div
-                    onClick={() => !imageLoading && fileInputRef.current?.click()}
-                    className="w-28 h-28 rounded-2xl bg-muted flex items-center justify-center border-2 border-background shadow-md overflow-hidden cursor-pointer group-hover:scale-105 transition-transform duration-300"
+                    onClick={() => {
+                      if (isEditing && !imageLoading) {
+                        fileInputRef.current?.click();
+                      } else if (!isEditing && imagePreview) {
+                        setPhotoViewerOpen(true);
+                      }
+                    }}
+                    className={`w-28 h-28 rounded-2xl bg-muted flex items-center justify-center border-2 border-background shadow-md overflow-hidden transition-transform duration-300 ${
+                      isEditing
+                        ? "cursor-pointer group-hover:scale-105"
+                        : imagePreview
+                          ? "cursor-zoom-in group-hover:scale-105"
+                          : ""
+                    }`}
                   >
                     {imagePreview ? (
                       <img src={imagePreview} alt="Avatar" className="w-full h-full object-cover" />
                     ) : (
                       <User className="w-12 h-12 text-muted-foreground" />
                     )}
-                    <div className={`absolute inset-0 rounded-2xl bg-black/45 flex items-center justify-center transition-opacity ${imageLoading ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
-                      <Camera className="w-6 h-6 text-white" />
-                    </div>
+                    {isEditing && (
+                      <div className={`absolute inset-0 rounded-2xl bg-black/45 flex items-center justify-center transition-opacity ${imageLoading ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
+                        <Camera className="w-6 h-6 text-white" />
+                      </div>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    disabled={imageLoading}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="absolute -bottom-1.5 -right-1.5 w-9 h-9 bg-primary rounded-xl flex items-center justify-center cursor-pointer shadow-md hover:scale-105 transition-transform border-2 border-background disabled:opacity-60"
-                  >
-                    <Camera className="w-4 h-4 text-white" />
-                  </button>
-                  <input ref={fileInputRef} type="file" className="hidden" onChange={handleImageChange} accept="image/*" />
+                  {isEditing && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={imageLoading}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="absolute -bottom-1.5 -right-1.5 w-9 h-9 bg-primary rounded-xl flex items-center justify-center cursor-pointer shadow-md hover:scale-105 transition-transform border-2 border-background disabled:opacity-60"
+                      >
+                        <Camera className="w-4 h-4 text-white" />
+                      </button>
+                      <input ref={fileInputRef} type="file" className="hidden" onChange={handleImageChange} accept="image/*" />
+                    </>
+                  )}
                 </div>
                 
                 <div className="text-center md:text-left">
@@ -246,7 +278,7 @@ export default function DoctorProfile() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Years of Experience</Label>
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Years of Experience <span className="normal-case font-medium opacity-75">(Optional)</span></Label>
                   <Input 
                     disabled={!isEditing} 
                     type="number"
@@ -272,7 +304,7 @@ export default function DoctorProfile() {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Clinical Bio / Philosophy</Label>
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Clinical Bio / Philosophy <span className="normal-case font-medium opacity-75">(Optional)</span></Label>
                 <Textarea 
                   disabled={!isEditing} 
                   value={formData.bio}
@@ -319,6 +351,37 @@ export default function DoctorProfile() {
         onOpenChange={setReviewsOpen}
         doctor={doctor ? { ...doctor, userId: { ...(doctor.userId || {}), fullName: user?.fullName } } : null}
       />
+
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {photoViewerOpen && imagePreview && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setPhotoViewerOpen(false)}
+                className="fixed inset-0 z-[10000] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
+              >
+                <motion.div
+                  initial={{ scale: 0.55, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.55, opacity: 0 }}
+                  transition={{ type: "spring", stiffness: 280, damping: 24 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-[min(78vw,340px)] aspect-square rounded-full overflow-hidden ring-4 ring-white/25 shadow-[0_24px_80px_rgba(0,0,0,0.65)] bg-zinc-900 cursor-default"
+                >
+                  <img
+                    src={imagePreview}
+                    alt={user?.fullName || "Profile photo"}
+                    className="w-full h-full object-cover"
+                  />
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </DashboardLayout>
   );
 }

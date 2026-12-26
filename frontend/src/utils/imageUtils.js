@@ -4,7 +4,7 @@
  */
 export const compressImage = (file, { maxDimension = 1024, quality = 0.82 } = {}) =>
   new Promise((resolve) => {
-    if (!file || !file.type?.startsWith("image/") || file.size <= 200 * 1024) {
+    if (!file || !file.type?.startsWith("image/") || file.size <= 120 * 1024) {
       resolve(file);
       return;
     }
@@ -36,17 +36,29 @@ export const compressImage = (file, { maxDimension = 1024, quality = 0.82 } = {}
         }
 
         ctx.drawImage(img, 0, 0, width, height);
+        const finalizeBlob = (blob, ext, mimeType) => {
+          URL.revokeObjectURL(objectUrl);
+          if (!blob || blob.size >= file.size) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^/.]+$/, "") || "image";
+          resolve(new File([blob], `${baseName}.${ext}`, { type: mimeType }));
+        };
+
         canvas.toBlob(
-          (blob) => {
-            URL.revokeObjectURL(objectUrl);
-            if (!blob || blob.size >= file.size) {
-              resolve(file);
+          (webpBlob) => {
+            if (webpBlob && webpBlob.type === "image/webp" && webpBlob.size < file.size) {
+              finalizeBlob(webpBlob, "webp", "image/webp");
               return;
             }
-            const baseName = file.name.replace(/\.[^/.]+$/, "") || "avatar";
-            resolve(new File([blob], `${baseName}.jpg`, { type: "image/jpeg" }));
+            canvas.toBlob(
+              (jpegBlob) => finalizeBlob(jpegBlob, "jpg", "image/jpeg"),
+              "image/jpeg",
+              quality
+            );
           },
-          "image/jpeg",
+          "image/webp",
           quality
         );
       } catch {

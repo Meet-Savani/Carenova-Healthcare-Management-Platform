@@ -76,10 +76,12 @@ export default function AdminAppointments() {
     const pdfWindow = openPdfPlaceholderTab();
     try {
       let transactionId = `CC-${appt._id.slice(-8).toUpperCase()}`;
+      let paymentDate = null;
       try {
         const payRes = await api.get(`/appointments/appointments/${appt._id}/payment`);
-        if (payRes.data && payRes.data.transactionId) {
-          transactionId = payRes.data.transactionId;
+        if (payRes.data) {
+          if (payRes.data.transactionId) transactionId = payRes.data.transactionId;
+          if (payRes.data.createdAt) paymentDate = payRes.data.createdAt;
         }
       } catch (err) {
         console.warn("Could not fetch unique payment record", err);
@@ -89,6 +91,8 @@ export default function AdminAppointments() {
         patientName: appt.patientId?.fullName || "Patient",
         doctorName: appt.doctorId?.userId?.fullName || "Doctor",
         date: appt.date,
+        bookingDate: appt.createdAt,
+        paymentDate,
         amount: appt.chargeAmount,
         paymentStatus: appt.isPaid ? 'SUCCESSFUL' : 'PENDING',
         transactionId: appt.isPaid ? transactionId : null,
@@ -139,9 +143,8 @@ export default function AdminAppointments() {
                        <span className="inline-flex items-center whitespace-nowrap font-semibold text-primary bg-primary/5 px-2.5 py-1 rounded-lg text-xs">Dr. {a.doctorId?.userId?.fullName || "Doctor"}</span>
                     </td>
                     <td className="px-3.5 py-3 whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <div className="flex flex-col leading-tight gap-0.5 whitespace-nowrap">
                         <span className="font-semibold text-foreground text-sm whitespace-nowrap">{formatDate(a.date)}</span>
-                        <span className="text-muted-foreground/60">•</span>
                         <span className="text-xs font-semibold text-muted-foreground inline-flex items-center gap-1 whitespace-nowrap"><Clock className="w-3 h-3 shrink-0" /> {a.time}</span>
                       </div>
                     </td>

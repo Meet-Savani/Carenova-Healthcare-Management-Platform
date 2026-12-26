@@ -34,10 +34,16 @@ export default function AdminPatients() {
     },
   });
 
-  const filteredPatients = patients?.filter(p => 
-    p.fullName?.toLowerCase().includes(search.toLowerCase()) ||
-    p.email?.toLowerCase().includes(search.toLowerCase())
-  ) || [];
+  const filteredPatients = patients?.filter((p) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.fullName?.toLowerCase().includes(q) ||
+      p.email?.toLowerCase().includes(q) ||
+      p._id?.toLowerCase().includes(q) ||
+      p.phone?.toLowerCase().includes(q)
+    );
+  }) || [];
 
   const {
     page,

@@ -33,6 +33,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import HeartbeatLoader from "@/components/ui/HeartbeatLoader";
 import DatePickerInput from "@/components/ui/DatePickerInput";
 import { usePagination } from "@/hooks/usePagination";
 import { formatDate } from "@/utils/dateUtils";
@@ -97,7 +98,7 @@ export default function DoctorUnavailability() {
     }
   };
 
-  const { data: unavailabilities } = useQuery({
+  const { data: unavailabilities, isLoading: unavailLoading } = useQuery({
     queryKey: ["doctor-unavailability"],
     queryFn: async () => {
       const response = await api.get("/appointments/doctor/unavailability");
@@ -573,7 +574,12 @@ export default function DoctorUnavailability() {
               </div>
 
               <div className="space-y-3 overflow-y-auto pr-1 custom-scrollbar flex-1 pb-2">
-                {paginatedUnavailabilities.map((u) => {
+                {unavailLoading && (
+                  <div className="flex flex-col items-center justify-center py-12">
+                    <HeartbeatLoader />
+                  </div>
+                )}
+                {!unavailLoading && paginatedUnavailabilities.map((u) => {
                   const statusMeta = getLeaveStatusMeta(u.status || "approved");
                   const isEditingThis = editingId === u._id;
                   return (
@@ -658,7 +664,7 @@ export default function DoctorUnavailability() {
                     </div>
                   );
                 })}
-                {leaveTotalItems === 0 && (
+                {!unavailLoading && leaveTotalItems === 0 && (
                   <div className="text-center py-12 grayscale opacity-60">
                     <Calendar className="w-10 h-10 mx-auto mb-3 text-muted-foreground" />
                     <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">

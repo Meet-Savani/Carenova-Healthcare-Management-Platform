@@ -7,7 +7,7 @@ import Payment from '../models/Payment.js';
 import Review from '../models/Review.js';
 import { createNotification } from './notificationController.js';
 import { getIO } from '../socket.js';
-import { canDoctorCompleteAppointment, shouldAutoCompleteAppointment } from '../utils/appointmentTiming.js';
+import { canDoctorCompleteAppointment, shouldAutoCompleteAppointment, getAppointmentAutoCompleteAt } from '../utils/appointmentTiming.js';
 import { autoCompleteExpiredAppointments } from '../utils/autoCompleteAppointments.js';
 import { formatDate } from '../utils/dateUtils.js';
 import Notification from '../models/Notification.js';
@@ -184,8 +184,11 @@ export const updateAppointmentStatus = async (req, res) => {
         return res.status(400).json({ message: 'Only approved appointments can be marked as completed.' });
       }
       if (shouldAutoCompleteAppointment(appointment)) {
+        const completedNow = new Date();
+        const exactCompletedAt = getAppointmentAutoCompleteAt(appointment) || completedNow;
         appointment.status = 'completed';
-        appointment.updatedAt = new Date();
+        appointment.completedAt = exactCompletedAt;
+        appointment.updatedAt = completedNow;
         await appointment.save();
         try {
           const io = getIO();
@@ -200,7 +203,12 @@ export const updateAppointmentStatus = async (req, res) => {
       }
     }
 
+    const statusChangeNow = new Date();
     appointment.status = status;
+    if (status === 'completed') {
+      appointment.completedAt = statusChangeNow;
+    }
+    appointment.updatedAt = statusChangeNow;
     await appointment.save();
 
     // Send important status notifications to patient
@@ -399,77 +407,104 @@ export const getAdminStats = async (req, res) => {
       appointments: clampPercent(completedAppts, appointments)
     };
 
-    const [monthlyRaw, dateRaw] = await Promise.all([
+    const TZ = 'Asia/Kolkata';
+    const [
+      scheduledMonthlyRaw,
+      completedMonthlyRaw,
+      scheduledDailyRaw,
+      completedDailyRaw,
+    ] = await Promise.all([
+      // Scheduled At = actual createdAt booking timestamp
       Appointment.aggregate([
-        { $match: { date: { $gte: threeMonthsAgo, $lte: now } } },
         {
-          $group: {
-            _id: { $dateToString: { format: '%Y-%m', date: '$date' } },
-            scheduled: {
-              $sum: {
-                $cond: [{ $not: [{ $in: ['$status', ['rejected', 'cancelled']] }] }, 1, 0],
-              },
-            },
-            completed: {
-              $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] },
-            },
+          $match: {
+            createdAt: { $gte: threeMonthsAgo, $lte: now },
+            status: { $nin: ['rejected', 'cancelled'] },
           },
         },
-        { $sort: { _id: 1 } },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m', date: '$createdAt', timezone: TZ } },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+      // Completed At = exact completedAt (appointment time + 30 min on auto-complete, or actual manual click time; fallback to appointment date for legacy records)
+      Appointment.aggregate([
+        { $match: { status: 'completed' } },
+        { $addFields: { effectiveCompletedAt: { $ifNull: ['$completedAt', '$date'] } } },
+        { $match: { effectiveCompletedAt: { $gte: threeMonthsAgo, $lte: now } } },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m', date: '$effectiveCompletedAt', timezone: TZ } },
+            count: { $sum: 1 },
+          },
+        },
       ]),
       Appointment.aggregate([
-        { $match: { date: { $gte: threeMonthsAgo } } },
         {
-          $group: {
-            _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
-            scheduled: {
-              $sum: {
-                $cond: [{ $not: [{ $in: ['$status', ['rejected', 'cancelled']] }] }, 1, 0],
-              },
-            },
-            completed: {
-              $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] },
-            },
+          $match: {
+            createdAt: { $gte: threeMonthsAgo, $lte: now },
+            status: { $nin: ['rejected', 'cancelled'] },
           },
         },
-        { $sort: { _id: 1 } },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: TZ } },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+      Appointment.aggregate([
+        { $match: { status: 'completed' } },
+        { $addFields: { effectiveCompletedAt: { $ifNull: ['$completedAt', '$date'] } } },
+        { $match: { effectiveCompletedAt: { $gte: threeMonthsAgo, $lte: now } } },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m-%d', date: '$effectiveCompletedAt', timezone: TZ } },
+            count: { $sum: 1 },
+          },
+        },
       ]),
     ]);
 
-    const toLocalIsoKey = (d) =>
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const toIstDate = (d) => new Date(d.getTime() + 330 * 60 * 1000);
+    const toLocalIsoKey = (d) => {
+      const ist = toIstDate(d);
+      return `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, '0')}-${String(ist.getUTCDate()).padStart(2, '0')}`;
+    };
 
-    const monthlyMap = new Map(monthlyRaw.map((m) => [m._id, m]));
+    const scheduledMonthlyMap = new Map(scheduledMonthlyRaw.map((m) => [m._id, m.count]));
+    const completedMonthlyMap = new Map(completedMonthlyRaw.map((m) => [m._id, m.count]));
     const monthlyHistory = [];
-    for (let i = 3; i >= 0; i -= 1) {
+    for (let i = 2; i >= 0; i -= 1) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const match = monthlyMap.get(key);
       monthlyHistory.push({
         month: d.toLocaleString('en-US', { month: 'short' }),
         monthKey: key,
-        scheduled: match?.scheduled || 0,
-        completed: match?.completed || 0,
+        scheduled: scheduledMonthlyMap.get(key) || 0,
+        completed: completedMonthlyMap.get(key) || 0,
       });
     }
 
-    const dateMap = new Map(dateRaw.map((item) => [item._id, item]));
+    const scheduledDailyMap = new Map(scheduledDailyRaw.map((item) => [item._id, item.count]));
+    const completedDailyMap = new Map(completedDailyRaw.map((item) => [item._id, item.count]));
     const dailyHistory = [];
     for (let offset = -10; offset <= 2; offset += 1) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
       const key = toLocalIsoKey(d);
-      const match = dateMap.get(key);
       const shortLabel = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
       dailyHistory.push({
         dateKey: key,
         label: shortLabel,
         fullLabel: `${shortLabel}/${d.getFullYear()}`,
-        scheduled: match?.scheduled || 0,
-        completed: match?.completed || 0,
+        scheduled: scheduledDailyMap.get(key) || 0,
+        completed: completedDailyMap.get(key) || 0,
       });
     }
 
-    // Current calendar week Mon..Sun by exact YYYY-MM-DD appointment date
+    // Current calendar week Mon..Sun by exact YYYY-MM-DD activity timestamps
     const dayOfWeek = now.getDay();
     const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
     const weeklyActivity = [];
@@ -477,14 +512,13 @@ export const getAdminStats = async (req, res) => {
     for (let i = 0; i < 7; i += 1) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday + i);
       const key = toLocalIsoKey(d);
-      const match = dateMap.get(key);
       const shortDate = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
       weeklyActivity.push({
         day: dayNames[i],
         fullLabel: `${dayNames[i]} · ${shortDate}/${d.getFullYear()}`,
         dateKey: key,
-        scheduled: match?.scheduled || 0,
-        completed: match?.completed || 0,
+        scheduled: scheduledDailyMap.get(key) || 0,
+        completed: completedDailyMap.get(key) || 0,
       });
     }
 

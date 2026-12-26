@@ -284,7 +284,7 @@ export default function AdminHospitalTiming() {
             Hospital Timings
           </motion.h1>
           <p className="text-sm text-muted-foreground font-medium mt-1">
-            Configure weekday (Mon–Fri), weekend (Saturday), noon break, and custom-day opening hours. Sundays remain closed for appointments (24/7 Emergency open).
+            Set opening hours, breaks, and holiday closures. Sundays are always closed for OPD (24/7 Emergency open).
           </p>
         </header>
 

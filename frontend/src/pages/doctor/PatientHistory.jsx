@@ -9,13 +9,16 @@ import {
   FileText, User as UserIcon, Calendar, 
   Search, Pill, History, ChevronRight,
   TrendingUp, Activity, Briefcase, Clock,
-  UtensilsCrossed, X, Mail, Phone, Tag
+  UtensilsCrossed, X, Mail, Phone, Tag,
+  CheckCircle2, XCircle
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import HeartbeatLoader from "@/components/ui/HeartbeatLoader";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate } from "@/utils/dateUtils";
+import { getAppointmentStatusMeta } from "@/utils/statusStyles";
 import { 
   Dialog, DialogContent, DialogHeader, 
   DialogTitle, DialogTrigger, DialogDescription
@@ -26,7 +29,7 @@ export default function PatientHistory() {
   const [search, setSearch] = useState("");
   const [selectedPatient, setSelectedPatient] = useState(null);
 
-  const { data: doctor } = useQuery({
+  const { data: doctor, isLoading: doctorLoading } = useQuery({
     queryKey: ["doctor-self-history", user?._id],
     queryFn: async () => {
       const response = await api.get("/appointments/doctor/me");
@@ -35,7 +38,7 @@ export default function PatientHistory() {
     enabled: !!user,
   });
 
-  const { data: appointments } = useQuery({
+  const { data: appointments, isLoading: apptsLoading } = useQuery({
     queryKey: ["doctor-patient-history", doctor?._id],
     queryFn: async () => {
       const response = await api.get("/appointments/appointments");
@@ -44,21 +47,26 @@ export default function PatientHistory() {
     enabled: !!doctor,
   });
 
-  const { patientsSeen, sessionCountByPatientId } = useMemo(() => {
+  const isLoading = doctorLoading || apptsLoading;
+
+  const { patientsSeen, statusFlagsByPatientId } = useMemo(() => {
     const patientMap = new Map();
-    const counts = new Map();
+    const flags = new Map();
     (appointments || []).forEach((a) => {
       const pid = a.patientId?._id;
       if (!pid) return;
       const key = String(pid);
       if (!patientMap.has(key)) patientMap.set(key, a.patientId);
-      counts.set(key, (counts.get(key) || 0) + 1);
+      if (!flags.has(key)) flags.set(key, { hasCompleted: false, hasRejected: false });
+      const entry = flags.get(key);
+      if (a.status === "completed") entry.hasCompleted = true;
+      if (a.status === "rejected" || a.status === "cancelled") entry.hasRejected = true;
     });
     const q = search.trim().toLowerCase();
     const list = Array.from(patientMap.values()).filter(
       (p) => !q || (p.fullName || "").toLowerCase().includes(q)
     );
-    return { patientsSeen: list, sessionCountByPatientId: counts };
+    return { patientsSeen: list, statusFlagsByPatientId: flags };
   }, [appointments, search]);
 
   const {
@@ -109,7 +117,11 @@ export default function PatientHistory() {
         </header>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {patientsSeen.length === 0 ? (
+          {isLoading ? (
+            <div className="col-span-full flex justify-center py-14">
+              <HeartbeatLoader />
+            </div>
+          ) : patientsSeen.length === 0 ? (
             <div className="col-span-full py-14 text-center bg-card rounded-2xl border-2 border-dashed border-border">
                <UserIcon className="w-12 h-12 text-muted-foreground/20 mx-auto mb-3" />
                <p className="font-semibold text-sm text-muted-foreground">No patient records found.</p>
@@ -137,10 +149,18 @@ export default function PatientHistory() {
                     
                   <div className="mt-auto flex items-center justify-between w-full text-muted-foreground text-xs font-semibold pt-3 border-t border-border/60">
                      <span className="flex items-center gap-1.5">
-                        <History className="w-3.5 h-3.5 text-primary" /> 
-                        {sessionCountByPatientId.get(String(patient._id)) || 0} Sessions
+                        <History className="w-3.5 h-3.5 text-primary" />
+                        <span>View History</span>
                      </span>
-                     <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-primary transition-colors" />
+                     <div className="flex items-center gap-1.5">
+                        {statusFlagsByPatientId.get(String(patient._id))?.hasCompleted && (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" title="Completed visits" />
+                        )}
+                        {statusFlagsByPatientId.get(String(patient._id))?.hasRejected && (
+                          <XCircle className="w-3.5 h-3.5 text-red-500" title="Rejected/Cancelled visits" />
+                        )}
+                        <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-primary transition-colors" />
+                     </div>
                   </div>
                 </Card>
               </motion.div>
@@ -212,21 +232,36 @@ export default function PatientHistory() {
                        <Calendar className="w-4 h-4 text-primary" /> Appointment Logs
                     </h4>
                     <div className="space-y-3">
-                       {patientAppts.map((appt, i) => (
-                         <div key={i} className="flex gap-4 p-4 bg-card rounded-2xl border border-border shadow-sm">
+                       {patientAppts.map((appt, i) => {
+                         const statusMeta = getAppointmentStatusMeta(appt.status);
+                         const accentBorder =
+                           appt.status === "completed"
+                             ? "border-l-4 border-l-emerald-500"
+                             : appt.status === "rejected"
+                               ? "border-l-4 border-l-red-500"
+                               : appt.status === "cancelled"
+                                 ? "border-l-4 border-l-slate-400"
+                                 : appt.status === "approved"
+                                   ? "border-l-4 border-l-blue-500"
+                                   : appt.status === "pending_reschedule"
+                                     ? "border-l-4 border-l-violet-500"
+                                     : "border-l-4 border-l-amber-500";
+                         return (
+                         <div key={i} className={`flex gap-4 p-4 bg-card rounded-2xl border border-border shadow-sm ${accentBorder}`}>
                            <div className="w-12 h-12 rounded-xl bg-primary/5 flex flex-col items-center justify-center shrink-0 border border-primary/10">
                              <span className="text-xs font-bold text-primary">{new Date(appt.date).toLocaleDateString('en-US', { day: '2-digit' })}</span>
                              <span className="text-[10px] font-bold uppercase text-primary/70">{new Date(appt.date).toLocaleDateString('en-US', { month: 'short' })}</span>
                            </div>
-                           <div>
-                             <h4 className="font-bold text-sm text-foreground mb-1">{appt.reason || "Consultation"}</h4>
-                             <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground opacity-90">
+                           <div className="flex-1 min-w-0">
+                             <h4 className="font-bold text-sm text-foreground mb-1.5">{appt.reason || "Consultation"}</h4>
+                             <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold text-muted-foreground">
                                <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {appt.time}</span>
-                               <span className="flex items-center gap-1"><Tag className="w-3.5 h-3.5" /> {appt.status}</span>
+                               <span className={statusMeta.className}>{statusMeta.label}</span>
                              </div>
                            </div>
                          </div>
-                       ))}
+                         );
+                       })}
                     </div>
                  </div>
 

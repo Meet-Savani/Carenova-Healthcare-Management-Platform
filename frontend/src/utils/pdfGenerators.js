@@ -795,6 +795,8 @@ export const generateInvoicePDF = ({
   patientName,
   doctorName,
   date,
+  bookingDate,
+  paymentDate,
   amount,
   paymentStatus,
   transactionId,
@@ -807,7 +809,8 @@ export const generateInvoicePDF = ({
     const invoiceRef = transactionId
       ? String(transactionId).toUpperCase()
       : `INV-${Date.now().toString().slice(-6)}`;
-    const billDate = formatDate(date) || formatDate(new Date());
+    const appointmentDateStr = formatDate(date) || formatDate(new Date());
+    const bookingDateStr = bookingDate ? formatDate(bookingDate) : appointmentDateStr;
     const normalizedDoctor = doctorName
       ? doctorName.startsWith("Dr.")
         ? doctorName
@@ -821,6 +824,10 @@ export const generateInvoicePDF = ({
     })}`;
     const normalizedStatus = (paymentStatus || "PAID").toString().toUpperCase();
     const isPaid = ["PAID", "SUCCESS", "SUCCESSFUL", "COMPLETED"].includes(normalizedStatus);
+    const paymentDateStr = isPaid
+      ? (paymentDate ? formatDate(paymentDate) : appointmentDateStr)
+      : "Pending";
+    const headerBillDate = isPaid ? paymentDateStr : appointmentDateStr;
 
     let y = drawCarenovaPdfHeader(pdf, {
       docTitle: "Tax Invoice & Receipt",
@@ -828,7 +835,7 @@ export const generateInvoicePDF = ({
       refLabel: "INVOICE / TXN ID",
       refValue: invoiceRef,
       dateLabel: "BILLING DATE",
-      dateValue: billDate,
+      dateValue: headerBillDate,
     });
 
     // Dual Billing Info Cards
@@ -874,26 +881,30 @@ export const generateInvoicePDF = ({
     pdf.setFontSize(8);
     pdf.setFont("helvetica", "normal");
     pdf.text("Department: Outpatient Consultation (OPD)", 21, y + 14.5 + patLines.length * 5 + 2);
-    pdf.text(`Visit Date: ${billDate}`, rightCardX + 6, y + 14.5 + docLines.length * 5 + 2);
+    pdf.text(`Booking Date: ${bookingDateStr}`, rightCardX + 6, y + 14.5 + docLines.length * 5 + 2);
 
     y += cardH + 9;
 
     // Itemized Services Table
+    const apptDateColX = 114;
+    const statusColX = 148;
+    const amountColX = pageWidth - 28;
+
     pdf.setFillColor(...BRAND_TEAL);
     pdf.roundedRect(15, y, pageWidth - 30, 10.5, 2.2, 2.2, "F");
     pdf.setTextColor(255, 255, 255);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(8.5);
     pdf.text("Service Description", 20, y + 6.8);
-    pdf.text("Date", 112, y + 6.8);
-    pdf.text("Status", 142, y + 6.8);
-    pdf.text("Amount", pageWidth - 20, y + 6.8, { align: "right" });
+    pdf.text("Appointment Date", apptDateColX, y + 6.8, { align: "center" });
+    pdf.text("Status", statusColX, y + 6.8, { align: "center" });
+    pdf.text("Amount", amountColX, y + 6.8, { align: "center" });
     y += 11;
 
     // Service Line Item Row (dynamic height & dynamic status pill width)
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8);
-    const serviceSubLines = pdf.splitTextToSize(`OPD Consultation with ${normalizedDoctor}`, 84);
+    const serviceSubLines = pdf.splitTextToSize(`OPD Consultation with ${normalizedDoctor}`, 74);
     const lineRowH = Math.max(20, 12 + serviceSubLines.length * 4 + 3);
 
     pdf.setFillColor(255, 255, 255);
@@ -914,24 +925,24 @@ export const generateInvoicePDF = ({
     const rowMidY = y + lineRowH / 2 + 1;
     pdf.setTextColor(...SLATE_700);
     pdf.setFontSize(8.5);
-    pdf.text(billDate, 112, rowMidY);
+    pdf.text(appointmentDateStr, apptDateColX, rowMidY, { align: "center" });
 
-    // Status Pill inside row (sized cleanly to text width)
+    // Status Pill inside row (centered under Status column)
     const statusFill = isPaid ? [220, 252, 231] : [254, 243, 199];
     const statusText = isPaid ? [21, 128, 61] : [180, 83, 9];
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(7.2);
     const pillW = Math.min(28, Math.max(18, pdf.getTextWidth(normalizedStatus) + 7));
-    const pillX = 139;
+    const pillX = statusColX - pillW / 2;
     pdf.setFillColor(...statusFill);
     pdf.roundedRect(pillX, rowMidY - 4.3, pillW, 6.2, 2, 2, "F");
     pdf.setTextColor(...statusText);
-    pdf.text(normalizedStatus, pillX + pillW / 2, rowMidY, { align: "center" });
+    pdf.text(normalizedStatus, statusColX, rowMidY, { align: "center" });
 
     pdf.setTextColor(...SLATE_900);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9.5);
-    pdf.text(formattedInr, pageWidth - 20, rowMidY, { align: "right" });
+    pdf.text(formattedInr, amountColX, rowMidY, { align: "center" });
 
     y += lineRowH + 8;
 
@@ -943,7 +954,7 @@ export const generateInvoicePDF = ({
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8);
     const refMetaLines = pdf.splitTextToSize(`Reference: ${invoiceRef}`, metaW - 10);
-    const settlementH = Math.max(35, 22 + refMetaLines.length * 4 + 8);
+    const settlementH = Math.max(40, 27 + refMetaLines.length * 4 + 8);
 
     pdf.setFillColor(...SURFACE_SOFT);
     pdf.setDrawColor(...BORDER_LIGHT);
@@ -985,9 +996,10 @@ export const generateInvoicePDF = ({
     pdf.setTextColor(...SLATE_700);
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8);
-    pdf.text(`Status: ${normalizedStatus}`, 20, y + 15);
-    pdf.text(refMetaLines, 20, y + 20.5);
-    pdf.text("Channel: Carenova Digital Billing Portal", 20, y + 20.5 + refMetaLines.length * 4 + 2);
+    pdf.text(`Status: ${normalizedStatus}`, 20, y + 14.5);
+    pdf.text(`Date: ${paymentDateStr}`, 20, y + 20);
+    pdf.text(refMetaLines, 20, y + 25.5);
+    pdf.text("Channel: Carenova Digital Billing Portal", 20, y + 25.5 + refMetaLines.length * 4 + 1.5);
 
     y += settlementH + 10;
 

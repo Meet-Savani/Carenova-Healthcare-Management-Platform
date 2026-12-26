@@ -26,6 +26,7 @@ import IncomingCall from "@/components/calling/IncomingCall";
 import CallInterface from "@/components/calling/CallInterface";
 
 const Index = lazy(() => import("./pages/Index"));
+const AllServices = lazy(() => import("./pages/AllServices"));
 const ServiceDetail = lazy(() => import("./pages/ServiceDetail"));
 const BlogDetail = lazy(() => import("./pages/BlogDetail"));
 const Login = lazy(() => import("./pages/Login"));
@@ -96,6 +97,7 @@ function AppRoutes() {
     <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/" element={<Index />} />
+        <Route path="/services" element={<AllServices />} />
         <Route path="/services/:id" element={<ServiceDetail />} />
         <Route path="/blog/:id" element={<BlogDetail />} />
         <Route path="/doctors" element={<AllDoctors />} />

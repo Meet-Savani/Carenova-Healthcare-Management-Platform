@@ -243,12 +243,19 @@ export default function DashboardLayout({ children, role }) {
       }
     };
 
+    const handleUnreadEvent = (e) => {
+      if (typeof e?.detail?.count === "number") {
+        setUnreadChatCount(e.detail.count);
+        return;
+      }
+      fetchUnreadChats();
+    };
     fetchUnreadChats();
     const interval = setInterval(fetchUnreadChats, 30000);
-    window.addEventListener('carenova:refresh-unread-chats', fetchUnreadChats);
+    window.addEventListener('carenova:refresh-unread-chats', handleUnreadEvent);
     return () => {
       clearInterval(interval);
-      window.removeEventListener('carenova:refresh-unread-chats', fetchUnreadChats);
+      window.removeEventListener('carenova:refresh-unread-chats', handleUnreadEvent);
     };
   }, [user]);
 

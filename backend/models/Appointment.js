@@ -26,6 +26,7 @@ const appointmentSchema = new mongoose.Schema({
   rating: { type: Number, min: 1, max: 5, default: null },
   review: { type: String, default: '' },
   ratedAt: { type: Date, default: null },
+  completedAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });
@@ -35,6 +36,7 @@ appointmentSchema.index({ doctorId: 1, createdAt: -1, _id: -1 });
 appointmentSchema.index({ doctorId: 1, rating: 1 });
 appointmentSchema.index({ date: 1 });
 appointmentSchema.index({ status: 1, date: 1 });
+appointmentSchema.index({ completedAt: 1 });
 appointmentSchema.index({ doctorId: 1, date: 1, status: 1 }); // compound index for booked slots
 appointmentSchema.index({ createdAt: -1, _id: -1 }); // for sorted admin queries
 

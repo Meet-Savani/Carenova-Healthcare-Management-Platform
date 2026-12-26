@@ -59,11 +59,12 @@ export default function HeroSection({ id }) {
           className="w-full h-full object-cover object-[center_70%]"
           placeholderClassName="bg-[#0B2545]"
           loading="eager"
+          fetchPriority="high"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#071B34]/95 via-[#0B2545]/82 to-[#0B2545]/45" />
       </div>
 
-      <div className="container mx-auto px-4 relative z-10 py-16 md:py-24">
+      <div className="container mx-auto px-4 relative z-10 pt-8 pb-16 md:pt-12 md:pb-24">
         <div className="grid lg:grid-cols-12 gap-10 items-center">
           {/* Primary Clinical Hero Copy */}
           <div className="lg:col-span-7">

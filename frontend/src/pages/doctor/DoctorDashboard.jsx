@@ -18,6 +18,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import HeartbeatLoader from "@/components/ui/HeartbeatLoader";
 import { useTheme } from "@/contexts/ThemeContext";
 import { buildDashboardSeries } from "@/utils/dateUtils";
 import {
@@ -57,7 +58,7 @@ export default function DoctorDashboard() {
     }
   };
 
-  const { data: doctor } = useQuery({
+  const { data: doctor, isLoading: doctorLoading } = useQuery({
     queryKey: ["doctor-self", user?._id],
     queryFn: async () => {
       const response = await api.get("/appointments/doctor/me");
@@ -66,7 +67,7 @@ export default function DoctorDashboard() {
     enabled: !!user,
   });
 
-  const { data: appointments = [] } = useQuery({
+  const { data: appointments = [], isLoading: apptsLoading } = useQuery({
     queryKey: ["doctor-all-appointments", doctor?._id],
     queryFn: async () => {
       const response = await api.get("/appointments/appointments");
@@ -75,7 +76,7 @@ export default function DoctorDashboard() {
     enabled: !!doctor,
   });
 
-  const { data: payments = [] } = useQuery({
+  const { data: payments = [], isLoading: paymentsLoading } = useQuery({
     queryKey: ["doctor-payments", user?._id],
     queryFn: async () => {
       const response = await api.get("/appointments/payments/doctor");
@@ -168,6 +169,16 @@ export default function DoctorDashboard() {
     ? user.fullName
     : `Dr. ${user?.fullName || "Specialist"}`;
 
+  if (!user || doctorLoading || (doctor && apptsLoading) || paymentsLoading) {
+    return (
+      <DashboardLayout role="doctor">
+        <div className="flex flex-col items-center justify-center min-h-[60vh]">
+          <HeartbeatLoader />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout role="doctor">
       <div className="space-y-6 pb-4">
@@ -215,9 +226,9 @@ export default function DoctorDashboard() {
             title="Practice History"
             subtitle={
               trendMode === "consultations"
-                ? "Daily scheduled vs completed sessions (recent & upcoming)"
+                ? "Daily booked (Scheduled) vs completed sessions by activity date"
                 : trendMode === "month"
-                  ? "Monthly scheduled vs completed sessions (past 3 months)"
+                  ? "Monthly booked (Scheduled) vs completed sessions (past 3 months)"
                   : "Recent daily collected consultation earnings"
             }
             data={trendMode === "month" ? monthlyHistory : dailyHistory}
@@ -272,7 +283,7 @@ export default function DoctorDashboard() {
           <PairedPillBarCard
             className="lg:col-span-7"
             title="Consultations Per Day"
-            subtitle="This week's scheduled vs completed sessions (Mon–Sun)"
+            subtitle="This week's booked (Scheduled) vs completed sessions by activity date (Mon–Sun)"
             data={weeklyBarData}
             xKey="day"
             barA={{ key: "scheduled", label: "Scheduled", color: primaryBlue }}

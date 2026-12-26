@@ -71,3 +71,8 @@ export const shouldAutoCompleteAppointment = (appointment, now = new Date()) => 
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
   return nowMs >= window.autoCompleteAt.getTime();
 };
+
+export const getAppointmentAutoCompleteAt = (appointment) => {
+  const window = getAppointmentWindow(appointment);
+  return window ? window.autoCompleteAt : null;
+};

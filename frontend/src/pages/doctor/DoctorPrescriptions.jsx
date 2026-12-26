@@ -11,6 +11,7 @@ import DataPagination from "@/components/ui/DataPagination";
 import { usePagination } from "@/hooks/usePagination";
 import { formatDate } from "@/utils/dateUtils";
 import { canUpdatePrescription } from "@/utils/appointmentTiming";
+import HeartbeatLoader from "@/components/ui/HeartbeatLoader";
 
 export default function DoctorPrescriptions() {
   const [selectedAppt, setSelectedAppt] = useState(null);
@@ -29,7 +30,7 @@ export default function DoctorPrescriptions() {
     },
   });
 
-  const { data: appointments } = useQuery({
+  const { data: appointments, isLoading: appointmentsLoading } = useQuery({
     queryKey: ["doctor-appointed-patients"],
     queryFn: async () => {
       const response = await api.get("/appointments/appointments");
@@ -84,7 +85,15 @@ export default function DoctorPrescriptions() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-sm">
-                {!appointments || appointments.length === 0 ? (
+                {appointmentsLoading ? (
+                  <tr>
+                    <td colSpan={4} className="p-12 text-center">
+                      <div className="flex justify-center">
+                        <HeartbeatLoader />
+                      </div>
+                    </td>
+                  </tr>
+                ) : !appointments || appointments.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="p-12 text-center">
                       <FileText className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />

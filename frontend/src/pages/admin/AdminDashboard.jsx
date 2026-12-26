@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import SmoothImage from "@/components/ui/SmoothImage";
+import HeartbeatLoader from "@/components/ui/HeartbeatLoader";
 import {
   ModernKpiCard,
   DualTrendChartCard,
@@ -24,6 +25,7 @@ import {
   PairedPillBarCard,
 } from "@/components/dashboard/ModernDashboardWidgets";
 import { useTheme } from "@/contexts/ThemeContext";
+import { buildDashboardSeries } from "@/utils/dateUtils";
 
 export default function AdminDashboard() {
   const queryClient = useQueryClient();
@@ -48,6 +50,7 @@ export default function AdminDashboard() {
       await Promise.all([
         refetchHealth(),
         queryClient.invalidateQueries({ queryKey: ["admin-stats"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-all-appointments"] }),
         queryClient.invalidateQueries({ queryKey: ["admin-recent-appointments"] }),
       ]);
     } finally {
@@ -55,7 +58,7 @@ export default function AdminDashboard() {
     }
   };
 
-  const { data: stats } = useQuery({
+  const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: async () => {
       const response = await api.get("/appointments/admin/stats");
@@ -72,6 +75,19 @@ export default function AdminDashboard() {
       );
     },
   });
+
+  const { data: allAppointments = [], isLoading: apptsLoading } = useQuery({
+    queryKey: ["admin-all-appointments"],
+    queryFn: async () => {
+      const response = await api.get("/appointments/appointments");
+      return response.data || [];
+    },
+  });
+
+  const { dailyHistory, monthlyHistory, weeklyActivity } = useMemo(
+    () => buildDashboardSeries(allAppointments),
+    [allAppointments]
+  );
 
   const summary = stats?.summary || {};
   const ratios = summary.ratios || {};
@@ -108,22 +124,7 @@ export default function AdminDashboard() {
     },
   ];
 
-  const historyData = useMemo(() => {
-    if (historyRange === "month") {
-      return (stats?.monthlyHistory || []).map((m) => ({
-        label: m.month,
-        fullLabel: `${m.month} ${m.monthKey?.split("-")[0] || ""}`.trim(),
-        scheduled: m.scheduled || 0,
-        completed: m.completed || 0,
-      }));
-    }
-    return (stats?.dailyHistory || []).map((d) => ({
-      label: d.label,
-      fullLabel: d.fullLabel,
-      scheduled: d.scheduled || 0,
-      completed: d.completed || 0,
-    }));
-  }, [stats, historyRange]);
+  const historyData = historyRange === "month" ? monthlyHistory : dailyHistory;
 
   const statusDonutData = useMemo(() => {
     const raw = new Map(
@@ -138,15 +139,16 @@ export default function AdminDashboard() {
   }, [stats]);
 
   const topDoctors = (stats?.doctorPerformance || []).slice(0, 5);
-  const weeklyActivity = stats?.weeklyActivity || [
-    { day: "Mon", scheduled: 0, completed: 0 },
-    { day: "Tue", scheduled: 0, completed: 0 },
-    { day: "Wed", scheduled: 0, completed: 0 },
-    { day: "Thu", scheduled: 0, completed: 0 },
-    { day: "Fri", scheduled: 0, completed: 0 },
-    { day: "Sat", scheduled: 0, completed: 0 },
-    { day: "Sun", scheduled: 0, completed: 0 },
-  ];
+
+  if (statsLoading || apptsLoading) {
+    return (
+      <DashboardLayout role="admin">
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <HeartbeatLoader />
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout role="admin">
@@ -209,8 +211,8 @@ export default function AdminDashboard() {
             title="Appointment History"
             subtitle={
               historyRange === "month"
-                ? "Monthly scheduled vs completed consultations (past 3 months)"
-                : "Daily scheduled vs completed consultations (recent & upcoming)"
+                ? "Monthly booked (Scheduled) vs completed visits (past 3 months)"
+                : "Daily booked (Scheduled) vs completed visits by activity date"
             }
             data={historyData}
             xKey="label"
@@ -254,7 +256,7 @@ export default function AdminDashboard() {
           <PairedPillBarCard
             className="lg:col-span-7"
             title="Consultations Per Day"
-            subtitle="This week's scheduled vs completed visits (Mon–Sun)"
+            subtitle="This week's booked (Scheduled) vs completed visits by activity date (Mon–Sun)"
             data={weeklyActivity}
             xKey="day"
             barA={{ key: "scheduled", label: "Scheduled", color: primaryBlue }}

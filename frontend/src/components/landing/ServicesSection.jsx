@@ -1,8 +1,10 @@
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import api from "@/services/api";
 import { ArrowRight, Activity, Ambulance, Microscope, Pill, BedSingle, Stethoscope, HeartPulse, Brain, Bone, Baby } from "lucide-react";
 import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { AnimatedSectionHeader, StaggerContainer, cardVariants } from "./AnimatedSection";
 
 const iconMap = {
@@ -18,7 +20,7 @@ const iconMap = {
   baby: <Baby className="h-6 w-6" />,
 };
 
-const getServiceIcon = (iconName) => {
+export const getServiceIcon = (iconName) => {
   if (!iconName) return <Stethoscope className="h-6 w-6" />;
   if (iconName.length <= 2) {
     return <span className="text-2xl leading-none">{iconName}</span>;
@@ -26,7 +28,24 @@ const getServiceIcon = (iconName) => {
   return iconMap[iconName.toLowerCase()] || <Stethoscope className="h-6 w-6" />;
 };
 
+const getVisibleCount = (width) => {
+  if (width < 768) return 3; // Mobile: 3 stacked cards
+  if (width < 1024) return 4; // Tablet: 2x2 grid
+  return 6; // Desktop: 3x2 grid
+};
+
 export default function ServicesSection() {
+  const navigate = useNavigate();
+  const [visibleCount, setVisibleCount] = useState(() =>
+    typeof window !== "undefined" ? getVisibleCount(window.innerWidth) : 6
+  );
+
+  useEffect(() => {
+    const handleResize = () => setVisibleCount(getVisibleCount(window.innerWidth));
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
   const { data: services } = useQuery({
     queryKey: ["services"],
     queryFn: async () => {
@@ -41,6 +60,7 @@ export default function ServicesSection() {
   });
 
   const items = services || [];
+  const visibleItems = items.slice(0, visibleCount);
 
   return (
     <section id="services" className="py-16 md:py-24 bg-muted/40 border-y border-border">
@@ -52,7 +72,7 @@ export default function ServicesSection() {
         />
 
         <StaggerContainer className="grid md:grid-cols-2 lg:grid-cols-3 gap-6" stagger={0.07}>
-          {items.map((s, i) => (
+          {visibleItems.map((s, i) => (
             <motion.div
               key={s.id || s._id || i}
               variants={cardVariants.fadeUp}
@@ -76,6 +96,18 @@ export default function ServicesSection() {
             </motion.div>
           ))}
         </StaggerContainer>
+
+        {items.length > visibleCount && (
+          <div className="mt-10 text-center">
+            <Button
+              onClick={() => navigate("/services")}
+              variant="outline"
+              className="rounded-xl px-6 h-10 font-semibold border-primary/35 text-primary hover:bg-primary/8 hover:text-primary hover:border-primary/50 gap-2"
+            >
+              View All Departments <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
       </div>
     </section>
   );

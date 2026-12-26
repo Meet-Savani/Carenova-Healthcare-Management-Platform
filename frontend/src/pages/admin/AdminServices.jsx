@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/services/api";
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -8,8 +8,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, Heart, Brain, Bone, Baby, Eye, Stethoscope, Activity, ShieldCheck } from "lucide-react";
+import { Plus, Pencil, Trash2, Heart, Brain, Bone, Baby, Eye, Stethoscope, Activity, ShieldCheck, Search } from "lucide-react";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import ClearableSearch from "@/components/ui/ClearableSearch";
+import DataPagination from "@/components/ui/DataPagination";
+import HeartbeatLoader from "@/components/ui/HeartbeatLoader";
+import { usePagination } from "@/hooks/usePagination";
 
 const iconsMap = {
   Heart: Heart,
@@ -26,17 +30,39 @@ export default function AdminServices() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [form, setForm] = useState({ title: "", description: "", icon: "Stethoscope" });
 
-  const { data: services } = useQuery({
+  const { data: services, isLoading } = useQuery({
     queryKey: ["admin-services"],
     queryFn: async () => {
       const response = await api.get("/content/services");
       return response.data || [];
     },
   });
+
+  const filteredServices = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = services || [];
+    if (!q) return list;
+    return list.filter(
+      (s) =>
+        s.title?.toLowerCase().includes(q) ||
+        s.description?.toLowerCase().includes(q)
+    );
+  }, [services, search]);
+
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedServices,
+  } = usePagination(filteredServices, 9);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -48,6 +74,7 @@ export default function AdminServices() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-services"] });
+      queryClient.invalidateQueries({ queryKey: ["services"] });
       toast({ title: editing ? "Service updated" : "Service added" });
       setOpen(false);
       setForm({ title: "", description: "", icon: "Stethoscope" });
@@ -62,16 +89,26 @@ export default function AdminServices() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-services"] });
+      queryClient.invalidateQueries({ queryKey: ["services"] });
       toast({ title: "Service deleted" });
     },
   });
 
   return (
     <DashboardLayout role="admin">
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
         <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">Manage Services</h1>
-        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) { setEditing(null); setForm({ title: "", description: "", icon: "Stethoscope" }); } }}>
-          <DialogTrigger asChild><Button className="h-10 rounded-xl px-4 text-sm font-semibold"><Plus className="h-4 w-4 mr-2" /> Add Service</Button></DialogTrigger>
+        <div className="flex flex-wrap items-center gap-3">
+          <ClearableSearch
+            value={search}
+            onChange={setSearch}
+            placeholder="Search services..."
+            leftIcon={Search}
+            className="w-full sm:w-64"
+            inputClassName="h-10 rounded-xl border-border bg-card text-sm"
+          />
+          <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) { setEditing(null); setForm({ title: "", description: "", icon: "Stethoscope" }); } }}>
+            <DialogTrigger asChild><Button className="h-10 rounded-xl px-4 text-sm font-semibold shrink-0"><Plus className="h-4 w-4 mr-2" /> Add Service</Button></DialogTrigger>
           <DialogContent>
             <DialogHeader><DialogTitle>{editing ? "Edit Service" : "Add Service"}</DialogTitle></DialogHeader>
             <form onSubmit={(e) => { e.preventDefault(); saveMutation.mutate(); }} className="space-y-3">
@@ -81,10 +118,15 @@ export default function AdminServices() {
               <Button type="submit" className="w-full h-10 rounded-xl bg-primary text-white shadow-md shadow-primary/20 font-semibold uppercase tracking-wider text-xs" disabled={saveMutation.isPending}>{saveMutation.isPending ? "Saving..." : "Save Service Configuration"}</Button>
             </form>
           </DialogContent>
-        </Dialog>
+          </Dialog>
+        </div>
       </div>
       <div className="grid md:grid-cols-3 gap-5">
-        {services?.map((s) => {
+        {isLoading ? (
+          <div className="md:col-span-3 flex justify-center py-14">
+            <HeartbeatLoader />
+          </div>
+        ) : paginatedServices.map((s) => {
           const iconKey = Object.keys(iconsMap).find(k => k.toLowerCase() === (s.icon || "").toLowerCase());
           const IconComponent = iconsMap[iconKey] || Stethoscope;
           return (
@@ -105,6 +147,22 @@ export default function AdminServices() {
           );
         })}
       </div>
+
+      {filteredServices.length > 0 && (
+        <div className="mt-5">
+          <DataPagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[9, 18, 27, 45]}
+            itemLabel="services"
+            className="rounded-2xl border border-border bg-card"
+          />
+        </div>
+      )}
 
       <ConfirmDialog
         open={!!deleteTarget}

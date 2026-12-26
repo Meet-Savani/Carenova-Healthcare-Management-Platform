@@ -1,6 +1,6 @@
 import Appointment from '../models/Appointment.js';
 import { getIO } from '../socket.js';
-import { shouldAutoCompleteAppointment } from './appointmentTiming.js';
+import { shouldAutoCompleteAppointment, getAppointmentAutoCompleteAt } from './appointmentTiming.js';
 
 let activeRun = null;
 let lastRunTimestamp = 0;
@@ -30,18 +30,19 @@ export const autoCompleteExpiredAppointments = async ({ force = false } = {}) =>
         .select('_id date time status')
         .lean();
 
-      const expiredIds = candidates
-        .filter((appt) => shouldAutoCompleteAppointment(appt, now))
-        .map((appt) => appt._id);
+      const expiredAppointments = candidates.filter((appt) => shouldAutoCompleteAppointment(appt, now));
 
-      if (expiredIds.length === 0) return [];
+      if (expiredAppointments.length === 0) return [];
 
       const completedAppointments = [];
 
-      for (const apptId of expiredIds) {
+      for (const appt of expiredAppointments) {
+        const completedNow = new Date();
+        // Store the exact appointment time + 30 min cutoff as completedAt
+        const exactCompletedAt = getAppointmentAutoCompleteAt(appt) || completedNow;
         const updated = await Appointment.findOneAndUpdate(
-          { _id: apptId, status: 'approved' },
-          { $set: { status: 'completed', updatedAt: new Date() } },
+          { _id: appt._id, status: 'approved' },
+          { $set: { status: 'completed', completedAt: exactCompletedAt, updatedAt: completedNow } },
           { new: true }
         );
 

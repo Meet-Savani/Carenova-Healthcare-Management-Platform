@@ -184,6 +184,8 @@ export default function AdminBilling() {
       patientName: pay.patientId?.fullName || "Patient",
       doctorName: pay.doctorId?.userId?.fullName || "Doctor",
       date: pay.appointmentId?.date || pay.createdAt,
+      bookingDate: pay.appointmentId?.createdAt,
+      paymentDate: pay.createdAt,
       amount: pay.amount,
       paymentStatus: "SUCCESSFUL",
       transactionId: pay.transactionId,

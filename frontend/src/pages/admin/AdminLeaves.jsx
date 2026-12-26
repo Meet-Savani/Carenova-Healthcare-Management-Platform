@@ -604,7 +604,7 @@ export default function AdminLeaves() {
                   </span>
                   <span className="inline-flex items-center gap-1.5 font-semibold text-foreground/85">
                     <span className="w-2.5 h-2.5 rounded-sm bg-blue-500 shrink-0" />
-                    Days Off
+                    Approved Days Off
                   </span>
                 </div>
               </div>
@@ -756,7 +756,7 @@ export default function AdminLeaves() {
                         <LabelList
                           dataKey="totalDays"
                           position="top"
-                          formatter={(val) => formatLeaveDays(val)}
+                          formatter={(val) => `${formatLeaveDays(val)}d`}
                           style={{ fill: labelColor, fontSize: 11, fontWeight: 700 }}
                         />
                       </Bar>

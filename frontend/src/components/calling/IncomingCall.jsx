@@ -25,39 +25,38 @@ const IncomingCall = () => {
   return (
     <AnimatePresence>
       <motion.div
-        initial={{ opacity: 0, y: -50, scale: 0.9 }}
-        animate={{ opacity: 1, y: 30, scale: 1 }}
-        exit={{ opacity: 0, y: -50, scale: 0.9 }}
-        className="fixed top-0 left-1/2 -translate-x-1/2 z-[9999] w-full max-w-sm px-4"
+        initial={{ opacity: 0, y: -40, scale: 0.95 }}
+        animate={{ opacity: 1, y: 20, scale: 1 }}
+        exit={{ opacity: 0, y: -40, scale: 0.95 }}
+        className="fixed top-0 left-1/2 -translate-x-1/2 z-[9999] w-full max-w-xs sm:max-w-sm px-4"
       >
-        <div className="bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] rounded-[2.5rem] p-8 flex flex-col items-center gap-6 overflow-hidden">
-          {/* Animated Background Ring */}
+        <div className="bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-2xl rounded-2xl p-5 sm:p-6 flex flex-col items-center gap-4 overflow-hidden">
           {isRinging && (
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-primary/50 to-transparent " />
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-primary/60 to-transparent" />
           )}
 
           <div className="relative">
-            <div className={`w-24 h-24 rounded-[2rem] flex items-center justify-center transition-all duration-500 shadow-inner ${
-                isRinging ? 'bg-primary/10 animate-pulse ring-8 ring-primary/5' : 'bg-red-500/10'
+            <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center transition-colors shadow-inner ${
+                isRinging ? 'bg-primary/10 animate-pulse ring-4 ring-primary/10' : 'bg-red-500/10'
             }`}>
               {call.callType === 'video' ? (
-                <Video className={`w-10 h-10 ${isRinging ? 'text-primary' : 'text-red-500 text-muted-foreground' }`} />
+                <Video className={`w-6 h-6 sm:w-7 sm:h-7 ${isRinging ? 'text-primary' : 'text-red-500'}`} />
               ) : (
-                <Phone className={`w-10 h-10 ${isRinging ? 'text-primary' : 'text-red-500 text-muted-foreground' }`} />
+                <Phone className={`w-6 h-6 sm:w-7 sm:h-7 ${isRinging ? 'text-primary' : 'text-red-500'}`} />
               )}
             </div>
             {isRinging && (
                  <motion.div 
-                    animate={{ scale: [1, 1.5, 1], opacity: [0.3, 0, 0.3] }}
+                    animate={{ scale: [1, 1.4, 1], opacity: [0.3, 0, 0.3] }}
                     transition={{ repeat: Infinity, duration: 2 }}
-                    className="absolute inset-0 rounded-[2rem] bg-primary/20 -z-10"
+                    className="absolute inset-0 rounded-2xl bg-primary/20 -z-10"
                  />
             )}
           </div>
           
-          <div className="text-center space-y-2">
-            <h3 className="text-2xl font-black tracking-tight text-foreground">{call.name || 'Care Provider'}</h3>
-            <p className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full inline-block ${
+          <div className="text-center space-y-1.5 min-w-0 max-w-full">
+            <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground truncate">{call.name || 'Care Provider'}</h3>
+            <p className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full inline-block ${
                 isRinging ? 'bg-primary/10 text-primary animate-pulse' : 'bg-red-500/10 text-red-500'
             }`}>
               {getStatusText()}
@@ -65,22 +64,22 @@ const IncomingCall = () => {
           </div>
 
           {isRinging && (
-            <div className="flex gap-6 w-full justify-center mt-2 px-4">
+            <div className="flex gap-3 w-full justify-center mt-1">
                 <Button 
                     variant="destructive" 
-                    size="lg" 
-                    className="rounded-[1.5rem] w-full h-14 p-0 shadow-lg hover:scale-105 transition-transform active:scale-95"
+                    size="sm" 
+                    className="rounded-xl flex-1 h-10 sm:h-11 text-xs sm:text-sm font-semibold shadow-md gap-1.5"
                     onClick={rejectCall}
                 >
-                <PhoneOff className="w-6 h-6 mr-2" /> Decline
+                  <PhoneOff className="w-4 h-4" /> Decline
                 </Button>
                 <Button 
                     variant="default" 
-                    size="lg" 
-                    className="rounded-[1.5rem] w-full h-14 p-0 bg-emerald-500 hover:bg-emerald-600 shadow-lg hover:scale-105 transition-transform active:scale-95"
+                    size="sm" 
+                    className="rounded-xl flex-1 h-10 sm:h-11 text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 shadow-md gap-1.5"
                     onClick={answerCall}
                 >
-                <Check className="w-6 h-6 mr-2" /> Accept
+                  <Check className="w-4 h-4" /> Accept
                 </Button>
             </div>
           )}

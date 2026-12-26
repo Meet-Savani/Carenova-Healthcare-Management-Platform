@@ -50,19 +50,30 @@ export const buildDashboardSeries = (appointments = [], payments = []) => {
 
   for (const a of appointments) {
     if (["rejected", "cancelled"].includes(a.status)) continue;
-    const key = toIsoDateKey(a.date);
-    if (!key) continue;
 
-    if (!dateMap.has(key)) dateMap.set(key, { scheduled: 0, completed: 0, revenue: 0 });
-    const dEntry = dateMap.get(key);
-    dEntry.scheduled += 1;
-    if (a.status === "completed") dEntry.completed += 1;
+    // Scheduled At = actual date and time booking was created
+    const scheduledKey = toIsoDateKey(a.createdAt || a.date);
+    if (scheduledKey) {
+      if (!dateMap.has(scheduledKey)) dateMap.set(scheduledKey, { scheduled: 0, completed: 0, revenue: 0 });
+      dateMap.get(scheduledKey).scheduled += 1;
 
-    const mKey = key.slice(0, 7);
-    if (!monthMap.has(mKey)) monthMap.set(mKey, { scheduled: 0, completed: 0, revenue: 0 });
-    const mEntry = monthMap.get(mKey);
-    mEntry.scheduled += 1;
-    if (a.status === "completed") mEntry.completed += 1;
+      const scheduledMonthKey = scheduledKey.slice(0, 7);
+      if (!monthMap.has(scheduledMonthKey)) monthMap.set(scheduledMonthKey, { scheduled: 0, completed: 0, revenue: 0 });
+      monthMap.get(scheduledMonthKey).scheduled += 1;
+    }
+
+    // Completed = exact completedAt (appointment time + 30m on auto-complete, or manual click time; fallback to appointment date for legacy records)
+    if (a.status === "completed") {
+      const completedKey = toIsoDateKey(a.completedAt || a.date);
+      if (completedKey) {
+        if (!dateMap.has(completedKey)) dateMap.set(completedKey, { scheduled: 0, completed: 0, revenue: 0 });
+        dateMap.get(completedKey).completed += 1;
+
+        const completedMonthKey = completedKey.slice(0, 7);
+        if (!monthMap.has(completedMonthKey)) monthMap.set(completedMonthKey, { scheduled: 0, completed: 0, revenue: 0 });
+        monthMap.get(completedMonthKey).completed += 1;
+      }
+    }
   }
 
   for (const p of payments) {

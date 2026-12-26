@@ -16,6 +16,7 @@ import {
   Plus,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import HeartbeatLoader from "@/components/ui/HeartbeatLoader";
 import { useTheme } from "@/contexts/ThemeContext";
 import { formatDate, buildDashboardSeries } from "@/utils/dateUtils";
 import {
@@ -30,7 +31,7 @@ export default function PatientDashboard() {
   const { isDarkMode } = useTheme();
   const primaryBlue = isDarkMode ? "#60a5fa" : "#1d4ed8";
 
-  const { data: meData } = useQuery({
+  const { data: meData, isLoading: meLoading } = useQuery({
     queryKey: ["me", user?._id],
     queryFn: async () => {
       const response = await api.get("/auth/me");
@@ -87,7 +88,20 @@ export default function PatientDashboard() {
     const num = Number(actual);
     if (!num || Number.isNaN(num) || num <= 0 || !baseline) return null;
     const ratio = (1 - Math.abs(num - baseline) / baseline) * 100;
-    return `${Math.min(100, Math.max(0, Math.round(ratio)))}% match`;
+    return `${Math.min(100, Math.max(0, Math.round(ratio)))}% normal`;
+  };
+
+  const calculateBpTrend = (bp) => {
+    if (!bp || typeof bp !== "string") return null;
+    const match = bp.trim().match(/^(\d{2,3})\s*\/\s*(\d{2,3})$/);
+    if (!match) return null;
+    const sys = Number(match[1]);
+    const dia = Number(match[2]);
+    if (!sys || !dia) return null;
+    const sysScore = 1 - Math.abs(sys - 120) / 120;
+    const diaScore = 1 - Math.abs(dia - 80) / 80;
+    const avg = ((sysScore + diaScore) / 2) * 100;
+    return `${Math.min(100, Math.max(0, Math.round(avg)))}% normal`;
   };
 
   const getBPValue = (bp) => {
@@ -99,30 +113,30 @@ export default function PatientDashboard() {
     {
       label: "Blood Pressure",
       value: getBPValue(activeMetrics?.bloodPressure),
-      subtitle: activeMetrics?.bloodPressure && getBPValue(activeMetrics?.bloodPressure) !== "--"
-        ? "Latest recorded vitals"
-        : "Assigned after consultation",
+      subtitle:
+        calculateBpTrend(activeMetrics?.bloodPressure) ||
+        (getBPValue(activeMetrics?.bloodPressure) !== "--" ? "Recorded" : "Pending consult"),
       icon: <Activity className="w-5 h-5" />,
       iconBoxClassName: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
     },
     {
       label: "Glucose Level",
       value: activeMetrics?.glucose ? `${activeMetrics.glucose} mg/dL` : "--",
-      subtitle: calculateTrend(activeMetrics?.glucose, 90) || "Assigned after consultation",
+      subtitle: calculateTrend(activeMetrics?.glucose, 90) || "Pending consult",
       icon: <Droplets className="w-5 h-5" />,
       iconBoxClassName: "bg-blue-500/12 text-blue-600 dark:text-blue-400",
     },
     {
       label: "Heart Rate",
       value: activeMetrics?.heartRate ? `${activeMetrics.heartRate} bpm` : "--",
-      subtitle: calculateTrend(activeMetrics?.heartRate, 72) || "Assigned after consultation",
+      subtitle: calculateTrend(activeMetrics?.heartRate, 72) || "Pending consult",
       icon: <Heart className="w-5 h-5" />,
       iconBoxClassName: "bg-rose-500/12 text-rose-600 dark:text-rose-400",
     },
     {
       label: "Body Temp",
       value: activeMetrics?.temperature ? `${activeMetrics.temperature} °C` : "--",
-      subtitle: calculateTrend(activeMetrics?.temperature, 36.6) || "Assigned after consultation",
+      subtitle: calculateTrend(activeMetrics?.temperature, 36.6) || "Pending consult",
       icon: <Thermometer className="w-5 h-5" />,
       iconBoxClassName: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
     },
@@ -131,6 +145,16 @@ export default function PatientDashboard() {
   const firstName = user?.fullName?.split(" ")[0] || "Patient";
   const formattedFirst =
     firstName.charAt(0).toUpperCase() + firstName.slice(1);
+
+  if (!user || meLoading || isLoading) {
+    return (
+      <DashboardLayout role="patient">
+        <div className="flex flex-col items-center justify-center min-h-[60vh]">
+          <HeartbeatLoader />
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout role="patient">
@@ -168,13 +192,13 @@ export default function PatientDashboard() {
             title="Consultation History"
             subtitle={
               historyRange === "month"
-                ? "Your booked vs completed consultations (past 3 months)"
-                : "Your recent & upcoming consultations by day"
+                ? "Monthly booked (Scheduled) vs completed consultations (past 3 months)"
+                : "Daily booked (Scheduled) vs completed consultations by activity date"
             }
             data={historyRange === "month" ? monthlyHistory : dailyHistory}
             xKey="label"
             seriesA={{ key: "completed", label: "Completed", color: "#22c55e" }}
-            seriesB={{ key: "scheduled", label: "Booked", color: primaryBlue }}
+            seriesB={{ key: "scheduled", label: "Scheduled", color: primaryBlue }}
             rightControl={
               <div className="inline-flex items-center rounded-xl border border-border bg-muted/40 p-0.5">
                 {[
@@ -213,10 +237,10 @@ export default function PatientDashboard() {
           <PairedPillBarCard
             className="lg:col-span-7"
             title="Visits Per Day"
-            subtitle="This week's booked vs completed visits (Mon–Sun)"
+            subtitle="This week's booked (Scheduled) vs completed visits by activity date (Mon–Sun)"
             data={weeklyActivity}
             xKey="day"
-            barA={{ key: "scheduled", label: "Booked", color: primaryBlue }}
+            barA={{ key: "scheduled", label: "Scheduled", color: primaryBlue }}
             barB={{ key: "completed", label: "Completed", color: "#22c55e" }}
           />
 

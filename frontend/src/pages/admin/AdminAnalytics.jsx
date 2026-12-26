@@ -430,17 +430,25 @@ export default function AdminAnalytics() {
           {/* Top Doctors */}
           <Card className="lg:col-span-2 border border-emerald-500/35 hover:border-emerald-500/60 shadow-sm hover:shadow-md transition-all rounded-2xl bg-card overflow-hidden">
             <CardHeader className="p-5 pb-3 border-b border-border/60">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
-                  <Stethoscope className="w-4.5 h-4.5" />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
+                    <Stethoscope className="w-4.5 h-4.5" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base sm:text-lg font-bold text-foreground">
+                      Specialist Caseload
+                    </CardTitle>
+                    <p className="text-muted-foreground text-xs font-medium mt-0.5">
+                      Consultations per doctor broken down by status
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <CardTitle className="text-base sm:text-lg font-bold text-foreground">
-                    Specialist Caseload
-                  </CardTitle>
-                  <p className="text-muted-foreground text-xs font-medium mt-0.5">
-                    Total consultations handled per doctor
-                  </p>
+                <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />Completed</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-blue-500" />Approved</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-amber-500" />Pending</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-red-500" />Rejected</span>
                 </div>
               </div>
             </CardHeader>
@@ -494,11 +502,45 @@ export default function AdminAnalytics() {
                         }
                       />
                       <Bar
-                        dataKey="count"
-                        name="Sessions"
+                        dataKey="completed"
+                        name="Completed"
+                        stackId="caseload"
                         barSize={18}
                         maxBarSize={18}
                         fill="#10b981"
+                        style={{ cursor: "pointer" }}
+                        onMouseEnter={(_, index) => setActiveDoctorIndex(index)}
+                        onMouseLeave={() => setActiveDoctorIndex(null)}
+                      />
+                      <Bar
+                        dataKey="approved"
+                        name="Approved"
+                        stackId="caseload"
+                        barSize={18}
+                        maxBarSize={18}
+                        fill="#3b82f6"
+                        style={{ cursor: "pointer" }}
+                        onMouseEnter={(_, index) => setActiveDoctorIndex(index)}
+                        onMouseLeave={() => setActiveDoctorIndex(null)}
+                      />
+                      <Bar
+                        dataKey="pending"
+                        name="Pending"
+                        stackId="caseload"
+                        barSize={18}
+                        maxBarSize={18}
+                        fill="#f59e0b"
+                        style={{ cursor: "pointer" }}
+                        onMouseEnter={(_, index) => setActiveDoctorIndex(index)}
+                        onMouseLeave={() => setActiveDoctorIndex(null)}
+                      />
+                      <Bar
+                        dataKey="rejected"
+                        name="Rejected"
+                        stackId="caseload"
+                        barSize={18}
+                        maxBarSize={18}
+                        fill="#ef4444"
                         radius={[0, 6, 6, 0]}
                         style={{ cursor: "pointer" }}
                         onMouseEnter={(_, index) => setActiveDoctorIndex(index)}
